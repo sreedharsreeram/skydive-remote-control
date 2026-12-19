@@ -1,0 +1,79 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#101117">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>Skydive Remote</title>
+  <link rel="apple-touch-icon" href="/touch.png">
+  <link rel="icon" href="/small.png">
+  <link rel="manifest" href="/app.webmanifest">
+  <link rel="stylesheet" href="/style.css">
+  <script defer src="/app.js"></script>
+</head>
+<body>
+<header>
+  <img src="/small.png" alt="" width="38" height="38">
+  <h1>Skydive <span>Remote</span></h1>
+  <button id="disconnect" hidden>Unpair</button>
+</header>
+<main>
+  <p id="demo" hidden>Demo mode · Simulated screen and commands</p>
+  <section id="pair">
+    <div class="art" aria-hidden="true">
+      <svg viewBox="0 0 360 165" fill="none">
+        <g stroke="currentColor" stroke-linecap="round">
+          <path opacity=".4" d="M4 144C120 144 122 40 225 40s102 46 152 46M4 154C100 154 135 52 225 52s100 46 152 46M4 164C109 164 135 64 225 64s100 46 152 46M4 174C120 174 135 76 225 76s100 46 152 46"/>
+          <path stroke-dasharray="4 8" d="M-8 112C80 120 86 24 170 24s77 113 200 112"/>
+        </g>
+        <g transform="translate(120 35)" stroke="#c7caff" stroke-width="3" fill="#20233e">
+          <rect x="0" y="0" width="99" height="68" rx="7"/>
+          <path d="M49 68v14m-21 0h42"/>
+          <rect x="76" y="27" width="42" height="74" rx="8" fill="#444889"/>
+          <path d="M92 94h10" stroke-linecap="round"/>
+        </g>
+        <path fill="#b5baff" d="m144 61 44-10-22 37-4-18 15-12-18 9Z"/>
+      </svg>
+    </div>
+    <h2>Pair your Mac</h2>
+    <p>In the Mac menu bar, choose <strong>Remote → Copy Pairing Key</strong>. Paste it here to connect.</p>
+    <form id="pairForm">
+      <label for="key">Pairing key</label>
+      <input id="key" type="password" placeholder="Paste your key" autocomplete="off" required>
+      <button class="primary" id="connect">Connect to Mac <span>→</span></button>
+    </form>
+    <p class="hint">The key stays in this session. Quitting the Mac companion revokes it.</p>
+  </section>
+  <section id="console" hidden>
+    <div class="row">
+      <h2>Mac display</h2>
+      <button id="refresh" aria-label="Check Mac status"><i></i><span id="linkState">Connected</span> ↻</button>
+    </div>
+    <div id="screen">
+      <canvas hidden aria-label="Main Mac display"></canvas>
+      <video muted playsinline aria-hidden="true"></video>
+      <button id="watch">
+        <svg width="34" height="34" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="4" width="28" height="19" rx="3"/><path d="M16 23v5m-7 0h14"/></svg>
+        <span>Show screen</span>
+      </button>
+    </div>
+    <div class="row controls" hidden>
+      <button id="hide">Hide screen</button>
+      <button id="pip" hidden>Picture in Picture</button>
+      <button id="expand">Expand</button>
+    </div>
+    <form id="composer">
+      <label for="instruction">Instruction</label>
+      <textarea id="instruction" rows="3" maxlength="1000" required placeholder="What should Skydive do?"></textarea>
+      <div class="row">
+        <button id="stop" type="button">■ &nbsp; Stop</button>
+        <button id="send" class="primary">Send <span>↑</span></button>
+      </div>
+    </form>
+    <p class="hint">Use the microphone on your keyboard to dictate.</p>
+  </section>
+  <p role="status" id="message"></p>
+</main>
+</body>
+</html>

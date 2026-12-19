@@ -1,0 +1,27 @@
+name: Test Mac and web app
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build Mac companion
+        run: CONFIG=debug scripts/build-mac.sh
+      - name: Check HTTP API
+        run: python3 scripts/test-mac.py
+      - name: Install browser tests
+        run: |
+          npm install --prefix .build/browser --no-audit --no-fund playwright@1.66.1
+          .build/browser/node_modules/.bin/playwright install webkit chromium
+      - name: Test the packaged app in WebKit and Chromium
+        env:
+          NODE_PATH: .build/browser/node_modules
+          REMOTE_BIN: out/Skydive Remote.app/Contents/MacOS/Remote
+        run: |
+          WEBKIT=1 node scripts/test-web.cjs
+          node scripts/test-web.cjs
