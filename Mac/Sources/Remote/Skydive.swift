@@ -49,7 +49,7 @@ struct Skydive {
     var status: String {
         guard let process else { return "Open Skydive in ChatGPT on your Mac. Use Voice for audio or Typing for text." }
         guard AXIsProcessTrusted() else { return "Auto Voice, text and Stop need Mac access. Enable Skydive Remote under Privacy & Security → Device Control and Data Access or Accessibility." }
-        guard let field = editor(process.processIdentifier) else { return "Hold to talk starts Voice. For text, open Skydive and switch to Typing (⌘D)." }
+        guard let field = editor(process.processIdentifier) else { return "Tap the mic to start Voice. For text, open Skydive and switch to Typing (⌘D)." }
         return field.string(kAXValueAttribute) == "" ? "Ready for instructions." : "Check the draft on your Mac."
     }
 
@@ -135,7 +135,7 @@ extension Skydive {
 
         init() throws {
             guard let running = Skydive().process else {
-                throw VoiceOutput.Failure("Open Skydive in ChatGPT on your Mac, then hold again.")
+                throw VoiceOutput.Failure("Open Skydive in ChatGPT on your Mac, then tap again.")
             }
             app = running
         }
@@ -171,7 +171,7 @@ extension Skydive {
             for _ in 0..<15 {
                 try Task.checkCancellation()
                 guard try route() == .idle else {
-                    throw VoiceOutput.Failure("Skydive’s input changed. Hold again.")
+                    throw VoiceOutput.Failure("Skydive’s input changed. Tap again.")
                 }
                 let field = sky.editor(pid)
                 if let field, field.string(kAXValueAttribute) != "" {
@@ -195,7 +195,7 @@ extension Skydive {
                 }
                 try await Task.sleep(for: .milliseconds(100))
             }
-            throw VoiceOutput.Failure("Open the Skydive launcher on your Mac and check its microphone button, then hold again.")
+            throw VoiceOutput.Failure("Open the Skydive launcher on your Mac and check its microphone button, then tap again.")
         }
 
         func muteIfListening() -> Bool {

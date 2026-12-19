@@ -58,6 +58,7 @@ async function request(path, body, signal) {
 }
 
 function unpair() {
+  clearStandby();
   closeVoice("Mic off");
   session++;
   command++;
@@ -84,6 +85,7 @@ async function pair() {
     $('#pair').hidden = true;
     $('#console').hidden = $('#disconnect').hidden = false;
     notice(result);
+    warmVoice();
   } catch (e) { notice(e.message, true); }
   finally { $('#connect').disabled = false; }
 }
@@ -237,4 +239,4 @@ document.addEventListener('visibilitychange', background);
 video.addEventListener('leavepictureinpicture', background);
 window.addEventListener('pagehide', hideScreen);
 if ('serviceWorker' in navigator) navigator.serviceWorker.register('/sw.js').catch(() => {});
-if (key) pair();
+window.addEventListener('DOMContentLoaded', () => { if (key) pair(); }, {once: true});

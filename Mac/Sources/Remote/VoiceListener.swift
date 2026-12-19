@@ -42,7 +42,7 @@ protocol VoiceTarget {
     func muteIfListening() -> Bool
 }
 
-/// One hold owns only the microphone transition that it initiated.
+/// One session owns only the microphone transition that it initiated.
 @MainActor
 final class VoiceListener {
     let target: any VoiceTarget
@@ -60,8 +60,9 @@ final class VoiceListener {
         try await target.startListening()
         ownsMic = true
         // A button press can precede the actual input stream by several seconds.
-        for _ in 0..<60 {
-            try await Task.sleep(for: .milliseconds(100))
+        let deadline = ContinuousClock.now + .seconds(6)
+        while ContinuousClock.now < deadline {
+            try await Task.sleep(for: .milliseconds(25))
             guard !stopped else { throw CancellationError() }
             switch try target.route() {
             case .blackHole: return
@@ -74,7 +75,7 @@ final class VoiceListener {
 
     func check() throws {
         guard !stopped, try target.route() == .blackHole else {
-            throw VoiceOutput.Failure("Skydive stopped listening on BlackHole. Hold again.")
+            throw VoiceOutput.Failure("Skydive stopped listening on BlackHole. Tap again.")
         }
     }
 

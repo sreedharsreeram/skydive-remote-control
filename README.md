@@ -1,6 +1,6 @@
 # Skydive Remote
 
-Control [Skydive on your Mac](https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows) from an iPhone. Hold to talk, type or dictate an instruction, watch your main display, and tap **Stop** to interrupt Skydive. Add the web app to your Home Screen from Safari. No App Store account, Xcode project, or hosted backend is needed on the phone.
+Control [Skydive on your Mac](https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows) from an iPhone. Tap to talk, type or dictate an instruction, watch your main display, and tap **Stop** to interrupt Skydive. Add the web app to your Home Screen from Safari. No App Store account, Xcode project, or hosted backend is needed on the phone.
 
 **Experimental, independent project.** The Mac companion drives the English Skydive UI through Accessibility. A Skydive update can change those controls. Test with a harmless task while you are at your Mac before relying on it remotely.
 
@@ -20,13 +20,13 @@ scripts/build-mac.sh
 "out/Skydive Remote.app/Contents/MacOS/Remote" --demo
 ```
 
-The terminal prints a local port and the word `demo`. Visit `http://127.0.0.1:PORT` on the Mac using that port. Enter **demo** as the pairing key. Try Show screen, Send, Expand, and Stop. Demo mode serves a color chart and simulated responses. It never reads your display or sends input to Skydive. Hold to talk still sends audio to the demo server, which counts and discards the packets. Press Control-C to exit.
+The terminal prints a local port and the word `demo`. Visit `http://127.0.0.1:PORT` on the Mac using that port. Enter **demo** as the pairing key. Try Show screen, Send, Expand, and Stop. Demo mode serves a color chart and simulated responses. It never reads your display or sends input to Skydive. Tap to talk still sends audio to the demo server, which counts and discards the packets. Press Control-C to exit.
 
 To try the demo on iPhone, follow the private connection instructions below using the printed port in place of 8787.
 
 ## Connect your iPhone
 
-1. Open ChatGPT on your Mac and finish Skydive setup. Open its launcher, switch to typing mode, and leave the **Instructions** field empty. For push-to-talk, follow the audio setup below. Keep the Mac awake and unlocked in a safe location.
+1. Open ChatGPT on your Mac and finish Skydive setup. Open its launcher, switch to typing mode, and leave the **Instructions** field empty. For voice, follow the audio setup below. Keep the Mac awake and unlocked in a safe location.
 2. After building, run `open "out/Skydive Remote.app"`. The app appears as **Remote** in the menu bar. Choose **Allow Accessibility** and grant access to the companion in System Settings. Skydive needs its own permissions too. Rebuilding an ad-hoc signed app may require granting access again.
 3. For previews, choose **Remote → Share Main Display**. Approve Screen Recording if prompted. If macOS asks for a restart, reopen the app, re-enable sharing and copy a new key. The preview includes everything visible on the main display, including notifications.
 4. Connect both devices to your own private [Tailscale network](https://tailscale.com/download). Restrict network access to trusted devices. On the Mac run [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) in a terminal and leave it running.
@@ -41,19 +41,20 @@ tailscale serve 8787
 
 Use **Hide screen** to stop viewing. **Stop** requests a stop in Skydive. Hiding the preview, closing Safari, unpairing or losing the connection does not stop an ongoing task. If Stop fails, use the Stop button on the Mac. A network timeout can leave the outcome uncertain. Check the screen before retrying.
 
-## Push to talk
+## Tap to talk
 
-**Hold to talk** streams live microphone audio from your iPhone to Skydive on the Mac. No transcription service is required. This is one-way audio. The phone can show the Mac display, but it doesn’t play the Mac’s sound.
+**Tap to talk** streams live microphone audio from your iPhone to Skydive on the Mac. No transcription service is required. This is one-way audio. The phone can show the Mac display, but it doesn’t play the Mac’s sound.
 
 1. Install [BlackHole 2ch](https://existential.audio/blackhole/) on your Mac, or use `brew install --cask blackhole-2ch`. Restart when prompted.
 2. In **System Settings → Sound → Input**, select **BlackHole 2ch**. Keep **Output** set to your normal speakers or headphones. Other apps using the default input may also receive the streamed audio. Close calls and recording apps before testing.
 3. Open Skydive in ChatGPT and allow it to use the microphone. Leave its launcher open with an empty draft. If you just changed input devices, reopen Skydive. With Accessibility access, Remote can press **Unmute microphone** or switch the empty typing field to Voice with ⌘D. If you prefer to leave Accessibility off, start Voice yourself.
-4. Open the paired web app over HTTPS in Safari. Press **Hold to talk** and allow microphone access. The first permission prompt may interrupt the press. Hold again, wait for **Speak now**, then speak. Release to mute. Remote waits for macOS to report that Skydive has an active input on BlackHole before prompting you to speak. The meter shows the phone signal. The receipt confirms delivery to the Mac. Check the preview to see how Skydive responded.
-5. When you release the button or disconnect, Remote tries to mute Skydive if it turned listening on. It leaves an existing listener alone. Check the Mac if the link drops or you see a mute warning. [Background listening counts toward usage](https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows). When finished, mute or quit Skydive, then restore your original input device in Sound settings.
+4. In Safari, select **Tap to talk** and allow microphone access. Remote waits for macOS to report that Skydive is listening through BlackHole before streaming. Tap **Cancel** to stop connecting. When the button turns green and says **Tap to mute**, speak normally. You can lift your finger and watch the preview, even in expanded view.
+5. Select **Tap to mute** to shut off the phone mic immediately. The level meter shows your phone signal and the receipt confirms delivery to the Mac. Use the preview to see how Skydive responds. **Stop** also interrupts the task.
+6. When you mute or disconnect, Remote tries to mute Skydive if it turned listening on. It leaves an existing listener alone. Check the Mac if the link drops or you see a mute warning. [Background listening counts toward usage](https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows). When finished, mute or quit Skydive, then restore your original input device in Sound settings.
 
 If the permission switch is already on but Remote reports an access error after a rebuild, remove the old **Skydive Remote** entry and add the current app from `out/` in the affected privacy pane. A restart changes the pairing key.
 
-Capture stops on release, page hide, focus loss, unpairing, disconnect or after 60 seconds. The companion sends 16 kHz mono PCM to the BlackHole output queue only. No audio is saved by the companion. Only use trusted HTTPS connections. A TLS-terminating proxy can access audio, screen contents and credentials. Anyone with the key and network access can supply audio while BlackHole is selected.
+Capture stops on the second tap, page hide, focus loss, unpairing, disconnect or after 60 seconds. The companion sends 16 kHz mono PCM to the BlackHole output queue only. No audio is saved by the companion. Only use trusted HTTPS connections. A TLS-terminating proxy can access audio, screen contents and credentials. Anyone with the key and network access can supply audio while BlackHole is selected.
 
 ## Dictation and Siri
 
@@ -89,9 +90,10 @@ The Swift package lives in `Mac/`. The static web app is in `Mac/Sources/Remote/
 | POST `/command` | Submit `{"instruction":"Open Notes"}` as one line of up to 1,000 UTF-16 units |
 | POST `/stop` | Press Stop in Skydive |
 | GET `/frame` | Read a JPEG when screen sharing is enabled |
-| POST `/voice-ticket` | Request a single-use WebSocket ticket valid for 12 seconds |
+| POST `/voice-standby` | Get a one-use ticket for an idle voice connection |
+| POST `/voice-ticket` | Legacy one-use ticket that starts Voice on upgrade |
 
-All HTTP API routes require an Authorization bearer token. Connect to `/voice` with the ticket as the WebSocket subprotocol. Wait for `ready`, then send 640-byte binary messages (20 ms, 16 kHz, signed 16-bit little-endian mono). Send the text `end` on release. The server acknowledges with `ended` and a frame count. Only one stream can be active at once. The web shell itself is public to anyone who can reach the listener.
+All HTTP API routes require an Authorization bearer token. Connect to `/voice` with the ticket as the WebSocket subprotocol. Both ticket types expire in 12 seconds. The phone opens an idle socket after pairing and after a completed turn. This prepares the connection and audio worklet without requesting the mic or activating Skydive. An idle socket requires a `start` text message after the user taps and expires unused after five minutes. Wait for `ready`, then send 640-byte binary messages (20 ms, 16 kHz, signed 16-bit little-endian mono). Send the text `end` when muting. The server acknowledges with `ended` and a frame count. Only one stream can be active at once. The web shell itself is public to anyone who can reach the listener.
 
 ```sh
 CONFIG=debug scripts/build-mac.sh
@@ -104,6 +106,6 @@ node scripts/test-web.cjs
 WEBKIT=1 node scripts/test-web.cjs
 ```
 
-The listener tests use a simulated audio route to check activation, cancellation, and mute ownership. HTTP and browser tests run against demo mode. They cover authentication, request validation, mobile layouts, pairing, preview, submission, stop and unpairing. They also exercise the voice stream, release, interruption and ticket replay with a synthetic oscillator. They do not verify the BlackHole driver, an actual Skydive task or a physical iPhone.
+The listener tests use a simulated audio route to check activation, cancellation, and mute ownership. HTTP and browser tests run against demo mode. They cover authentication, request validation, mobile layouts, pairing, preview, submission, stop and unpairing. They also exercise the voice stream, tap-to-mute, cancellation during startup, interruption and ticket replay with a synthetic oscillator. They do not verify the BlackHole driver, an actual Skydive task or a physical iPhone.
 
 [MIT license](LICENSE)

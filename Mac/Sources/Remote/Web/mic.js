@@ -4,16 +4,71 @@ const voiceLabel = $('#talk span');
 const voiceHelp = $('#voiceHelp');
 let currentVoice;
 
+// A warm socket is authenticated but cannot start audio until the explicit
+// start message. No microphone permission or audio capture during preparation.
+let standby;
+let retryWarm;
+
+function audioPipeline() {
+  const ctx = new AudioContext({latencyHint: 'interactive'});
+  const loaded = ctx.audioWorklet.addModule('/pcm.js');
+  loaded.catch(() => ctx.close().catch(() => {}));
+  return {ctx, loaded};
+}
+
+function makeLink() {
+  const link = {abort: new AbortController()};
+  link.opened = request('voice-standby', {}, link.abort.signal).then(ticket => {
+    if (link.abort.signal.aborted) throw Error('Cancelled');
+    if (!ticket.startsWith('ptt.idle.')) throw Error('Update Skydive Remote on the Mac.');
+    const socket = link.socket = new WebSocket(
+      (location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/voice', ticket);
+    return new Promise((resolve, reject) => {
+      socket.onopen = () => resolve(socket);
+      socket.onerror = socket.onclose = () => {
+        reject(Error('Couldn’t connect to the Mac. Tap again.'));
+        if (standby === link) {
+          clearStandby();
+          retryWarm = setTimeout(warmVoice, 1500);
+        }
+      };
+    });
+  });
+  return link;
+}
+
+function clearStandby() {
+  clearTimeout(retryWarm);
+  const link = standby;
+  standby = null;
+  link?.abort.abort();
+  link?.socket?.close();
+  link?.audio?.ctx.close().catch(() => {});
+}
+
+function warmVoice() {
+  if (standby || currentVoice || !key || document.hidden || $('#console').hidden ||
+      !navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) return;
+  const link = standby = makeLink();
+  link.opened.then(() => {
+    if (standby !== link) return;
+    // Preload the worklet. iOS still gets resume() directly in the tap handler.
+    link.audio = audioPipeline();
+    link.audio.ctx.suspend().catch(() => {});
+  }).catch(() => {
+    if (standby === link) clearStandby();
+  });
+}
+
 function micOff(call) {
   clearTimeout(call.timer);
   call.ended = true;
-  call.abort.abort();
+  call.link.abort.abort();
   call.stream?.getTracks().forEach(track => track.stop());
   call.node?.disconnect();
   call.ctx?.close().catch(() => {});
   talk.classList.remove('live');
   talk.setAttribute('aria-pressed', 'false');
-  voiceLabel.textContent = 'Hold to talk';
   $('#meter').value = 0;
 }
 
@@ -23,53 +78,57 @@ function closeVoice(message = '', error = false) {
   currentVoice = null;
   if (!call.ended) micOff(call);
   clearTimeout(call.timer);
-  call.socket?.close();
+  call.link.socket?.close();
+  talk.disabled = false;
+  voiceLabel.textContent = 'Tap to talk';
   voiceHelp.textContent = message;
   voiceHelp.classList.toggle('bad', error);
 }
 
-function releaseVoice() {
+function muteVoice() {
   const call = currentVoice;
   if (!call || call.ended) return;
   micOff(call);
   if (call.socket?.readyState === WebSocket.OPEN && call.frames) {
-    voiceHelp.textContent = 'Mic off · Finishing…';
+    talk.disabled = true;
+    voiceLabel.textContent = 'Finishing…';
+    voiceHelp.textContent = 'Mic off · Waiting for the Mac.';
     call.socket.send('end');
     call.timer = setTimeout(() => closeVoice('Mic off · Delivery unconfirmed.', true), 3000);
   } else {
-    closeVoice('Mic off · Hold until you see “Speak now”.');
+    closeVoice('Mic off. Tap to talk when you’re ready.');
   }
 }
 
-async function beginVoice(pointerId) {
-  if (currentVoice?.ended) closeVoice();
+async function beginVoice() {
   if (!key || currentVoice || document.hidden) return;
-  const call = {pointerId, frames: 0, abort: new AbortController()};
-  currentVoice = call;
+  if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) {
+    voiceHelp.textContent = 'Open this HTTPS link in Safari to use the microphone.';
+    voiceHelp.classList.add('bad');
+    return;
+  }
+  const link = standby || makeLink();
+  standby = null;
+  const call = currentVoice = {frames: 0, link};
   voiceHelp.classList.remove('bad');
-  voiceHelp.textContent = 'Allow microphone access if asked.';
-  voiceLabel.textContent = 'Connecting…';
-  call.timer = setTimeout(() => closeVoice('Couldn’t start the mic. Hold again.', true), 15000);
+  voiceHelp.textContent = 'Starting… Allow microphone access if asked.';
+  voiceLabel.textContent = 'Cancel';
+  call.timer = setTimeout(() => closeVoice('Couldn’t start the mic. Tap again.', true), 15000);
   try {
-    if (!navigator.mediaDevices?.getUserMedia || !window.AudioWorkletNode) {
-      throw Error('Open this HTTPS link in Safari to use the microphone.');
-    }
-    // Start these on the user gesture so iOS can resume the audio graph.
-    const ctx = call.ctx = new AudioContext({latencyHint: 'interactive'});
+    const audio = link.audio && link.audio.ctx.state !== 'closed' ? link.audio : audioPipeline();
+    const ctx = call.ctx = audio.ctx;
     const capture = navigator.mediaDevices.getUserMedia({
       audio: {channelCount: 1, echoCancellation: true, noiseSuppression: true}
     }).then(stream => {
       if (call.ended) stream.getTracks().forEach(t => t.stop());
       else call.stream = stream;
     });
-    const [ticket] = await Promise.all([
-      request('voice-ticket', {}, call.abort.signal), capture, ctx.resume(), ctx.audioWorklet.addModule('/pcm.js')
-    ]);
+    const [socket] = await Promise.all([link.opened, capture, ctx.resume(), audio.loaded]);
     if (call.ended) return;
+    if (socket.readyState !== WebSocket.OPEN) throw Error('Voice connection lost. Tap again.');
     if (ctx.sampleRate < 16000) throw Error('Microphone sample rate is too low.');
     voiceHelp.textContent = 'Waiting for Skydive’s microphone…';
-    const socket = call.socket = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') +
-                                              location.host + '/voice', ticket);
+    call.socket = socket;
     const fail = () => {
       if (currentVoice === call) closeVoice('Mic off · Voice connection lost.', true);
     };
@@ -78,22 +137,24 @@ async function beginVoice(pointerId) {
       if (currentVoice !== call) return;
       if (data === 'ready' && !call.ended) {
         clearTimeout(call.timer);
-        call.timer = setTimeout(releaseVoice, 60000);
+        call.timer = setTimeout(muteVoice, 60000);
         try {
           activate(call);
-        } catch { closeVoice('Mic off · Could not start audio. Hold again.', true); }
+        } catch { closeVoice('Mic off · Could not start audio. Tap again.', true); }
       } else if (data === 'streaming') {
-        if (!call.ended) voiceHelp.textContent = 'Mac receiving audio · Release to mute';
+        if (!call.ended) voiceHelp.textContent = 'Mac receiving audio · Auto-mute after 60 seconds';
       } else if (data.startsWith('ended ')) {
         const received = Number(data.slice(6));
         const ok = received === call.frames && received >= 2;
         closeVoice(ok ? 'Mic off · Mac received ' + (received / 50).toFixed(1) + ' s of audio.' :
-          'Mic off · Hold longer to send audio.', !ok);
+          'Mic off · Couldn’t confirm all the audio.', !ok);
+        warmVoice();
       } else if (data !== 'ready') closeVoice(data, true);
     };
+    socket.send('start');
   } catch (e) {
     if (currentVoice === call) closeVoice(e.name === 'NotAllowedError' ?
-      'Allow microphone access in Safari and hold again.' : e.message, true);
+      'Allow microphone access in Safari and tap again.' : e.message, true);
   }
 }
 
@@ -122,29 +183,27 @@ function activate(call) {
   source.connect(filter).connect(node).connect(ctx.destination);
   talk.classList.add('live');
   talk.setAttribute('aria-pressed', 'true');
-  voiceLabel.textContent = 'Speak now';
-  voiceHelp.textContent = 'Release to mute · 60 seconds maximum';
+  voiceLabel.textContent = 'Tap to mute';
+  voiceHelp.textContent = 'Speak now · Auto-mute after 60 seconds';
 }
 
-talk.onpointerdown = e => {
-  if (!e.isPrimary || e.button !== 0 || currentVoice) return;
-  e.preventDefault();
-  talk.setPointerCapture(e.pointerId);
-  beginVoice(e.pointerId);
+// Native clicks cover taps, mouse clicks, keyboard activation and VoiceOver.
+// A second tap cancels even if permission or Skydive startup is still pending.
+talk.onclick = () => {
+  if (currentVoice) muteVoice();
+  else beginVoice();
 };
-talk.onpointerup = talk.onpointercancel = talk.onlostpointercapture = e => {
-  if (e.pointerId === currentVoice?.pointerId) releaseVoice();
+talk.onkeydown = event => {
+  if (event.repeat && (event.key === 'Enter' || event.key === ' ')) event.preventDefault();
 };
-talk.oncontextmenu = e => e.preventDefault();
-talk.onkeydown = e => {
-  if (e.key === ' ' || e.key === 'Enter') {
-    e.preventDefault();
-    if (!e.repeat) beginVoice('keyboard');
-  }
-};
-talk.onkeyup = talk.onblur = () => {
-  if (currentVoice?.pointerId === 'keyboard') releaseVoice();
-};
-window.addEventListener('blur', releaseVoice);
-window.addEventListener('pagehide', () => closeVoice('Mic off'));
-document.addEventListener('visibilitychange', () => { if (document.hidden) closeVoice('Mic off'); });
+window.addEventListener('blur', muteVoice);
+function suspendVoice() {
+  clearStandby();
+  closeVoice('Mic off');
+}
+window.addEventListener('pagehide', suspendVoice);
+window.addEventListener('pageshow', warmVoice);
+document.addEventListener('visibilitychange', () => {
+  if (document.hidden) suspendVoice();
+  else warmVoice();
+});

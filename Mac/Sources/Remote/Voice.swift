@@ -8,6 +8,8 @@ import NIOWebSocket
 @MainActor
 final class Voice {
     private var ticket: (value: String, expiry: ContinuousClock.Instant)?
+    // An authenticated idle socket does not own the mic or block text commands.
+    private var waiting: [ObjectIdentifier: Channel] = [:]
     private var client: Channel?
     private var output: VoiceOutput?
     private var listener: VoiceListener?
@@ -20,20 +22,31 @@ final class Voice {
     private let demo: Bool
     init(demo: Bool) { self.demo = demo }
 
-    func issue() -> Reply {
+    func issue(standby: Bool) -> Reply {
         guard client == nil else { return Reply(.conflict, "Another phone is talking.") }
         if !demo {
             do { _ = try VoiceOutput.inputDevice() }
             catch { return Reply(.conflict, Self.reason(error)) }
         }
-        let value = "ptt." + UUID().uuidString
+        let value = (standby ? "ptt.idle." : "ptt.") + UUID().uuidString
         ticket = (value, .now + .seconds(12))
         return Reply(.ok, value)
     }
 
-    func redeem(_ value: String) -> Bool {
+    func redeem(_ value: String, on channel: Channel) -> Bool {
         guard let ticket, value == ticket.value, .now < ticket.expiry else { return false }
         self.ticket = nil
+        guard waiting.count < 4 else { return false }
+        let id = ObjectIdentifier(channel)
+        waiting[id] = channel
+        // Bound unattended upgrades even if the page disappears without a close.
+        channel.eventLoop.scheduleTask(in: .seconds(300)) { [weak self, weak channel] in
+            DispatchQueue.main.async { [weak self, weak channel] in
+                if let channel, self?.waiting.removeValue(forKey: id) === channel {
+                    channel.close(promise: nil)
+                }
+            }
+        }
         return true
     }
 
@@ -49,6 +62,7 @@ final class Voice {
     }
 
     func begin(_ channel: Channel, enabled: Bool) {
+        guard waiting.removeValue(forKey: ObjectIdentifier(channel)) != nil else { return }
         guard enabled, client == nil, channel.isActive, demo || Skydive.unlocked else {
             return tell(channel, "Mac unavailable or busy.", close: true)
         }
@@ -103,7 +117,7 @@ final class Voice {
         guard client === channel, !ended else { return }
         guard ready else { return cancel() }
         ended = true
-        // Drain only the bounded tail that was captured before release.
+        // Drain only the bounded tail that was captured before mute.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) { [weak self] in
             guard let self, self.client === channel else { return }
             do { try self.listener?.check() }
@@ -113,7 +127,14 @@ final class Voice {
     }
 
     func disconnected(_ channel: Channel) {
+        waiting.removeValue(forKey: ObjectIdentifier(channel))
         if client === channel { cancel() }
+    }
+
+    func reset() {
+        for channel in waiting.values { channel.close(promise: nil) }
+        waiting.removeAll()
+        cancel()
     }
 
     func cancel(_ reason: String = "Voice connection closed.") {
@@ -135,10 +156,17 @@ final class Voice {
 private final class VoiceHandler: ChannelInboundHandler, @unchecked Sendable {
     typealias InboundIn = WebSocketFrame
     let router: Router
-    init(_ router: Router) { self.router = router }
+    private let standby: Bool
+    init(_ router: Router, standby: Bool) {
+        self.router = router
+        self.standby = standby
+    }
 
     func handlerAdded(context: ChannelHandlerContext) {
-        let channel = context.channel
+        if !standby { start(context.channel) }
+    }
+
+    private func start(_ channel: Channel) {
         DispatchQueue.main.async { [router] in router.voice.begin(channel, enabled: router.enabled && !router.sending) }
     }
     func channelRead(context: ChannelHandlerContext, data: NIOAny) {
@@ -150,6 +178,8 @@ private final class VoiceHandler: ChannelInboundHandler, @unchecked Sendable {
         case .binary where bytes.readableBytes == 640:
             let block = Data(bytes.readableBytesView)
             DispatchQueue.main.async { [router] in router.voice.receive(block, on: channel) }
+        case .text where standby && String(buffer: bytes) == "start":
+            start(channel)
         case .text where String(buffer: bytes) == "end":
             DispatchQueue.main.async { [router] in router.voice.finish(channel) }
         case .ping:
@@ -174,11 +204,12 @@ func voiceUpgrader(router: Router) -> NIOWebSocketServerUpgrader {
         }
         let promise = channel.eventLoop.makePromise(of: HTTPHeaders?.self)
         DispatchQueue.main.async {
-            let ok = router.enabled && router.voice.redeem(value)
+            let ok = router.enabled && router.voice.redeem(value, on: channel)
             promise.succeed(ok ? HTTPHeaders([("Sec-WebSocket-Protocol", value)]) : nil)
         }
         return promise.futureResult
-    }, upgradePipelineHandler: { channel, _ in
-        channel.pipeline.addHandler(VoiceHandler(router))
+    }, upgradePipelineHandler: { channel, head in
+        let standby = head.headers.first(name: "Sec-WebSocket-Protocol")?.hasPrefix("ptt.idle.") == true
+        return channel.pipeline.addHandler(VoiceHandler(router, standby: standby))
     })
 }

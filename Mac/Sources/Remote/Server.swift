@@ -80,10 +80,10 @@ final class Router {
                 return Reply(.serviceUnavailable, "Check Screen Recording permission and Mac display.")
             }
             return Reply(jpeg: jpeg)
-        case (.POST, "/voice-ticket"):
-            return voice.issue()
+        case (.POST, "/voice-ticket"), (.POST, "/voice-standby"):
+            return voice.issue(standby: path == "/voice-standby")
         case (.POST, "/stop"):
-            voice.cancel()
+            voice.reset()
             generation += 1
             if demo { demoRunning = false; return Reply(.ok, "Demo stopped.") }
             return sky.stop()

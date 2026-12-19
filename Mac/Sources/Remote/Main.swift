@@ -35,7 +35,7 @@ final class Companion: NSObject, NSApplicationDelegate {
         }
     }
 
-    func applicationWillTerminate(_ notification: Notification) { router.voice.cancel() }
+    func applicationWillTerminate(_ notification: Notification) { router.voice.reset() }
 
     private func refresh() {
         item.button?.title = !router.enabled ? "Remote • Paused" : (router.sharing ? "Remote • Screen" : "Remote")
@@ -68,7 +68,7 @@ final class Companion: NSObject, NSApplicationDelegate {
     @objc private func toggle() {
         router.generation += 1
         router.enabled.toggle()
-        router.voice.cancel()
+        router.voice.reset()
         router.sharing = false
         refresh()
     }

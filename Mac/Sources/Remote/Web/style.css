@@ -46,14 +46,17 @@ body.expanded #message:empty{display:none}
 #demo{color:#f4d38d;margin:0 0 12px;font-size:14px}
 body.expanded #demo{display:none}
 #voice{margin-top:16px}
-#talk{width:100%;min-height:58px;border-radius:16px;background:#262940;color:#d6d9ff;border:1px solid #494f7c;font-size:17px;font-weight:650;touch-action:none;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+#talk{width:100%;min-height:58px;border-radius:16px;background:#262940;color:#d6d9ff;border:1px solid #494f7c;font-size:17px;font-weight:650;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 #talk *{pointer-events:none}
 #talk.live{background:#174b40;color:#b4ffe7;border-color:#5dd6b5}
 #talk:not(.live) progress{display:none}
 #meter{width:60px;height:8px;accent-color:#8bffdf}
 #voiceHelp{margin-top:7px;line-height:1.35}
 #voiceHelp.bad{color:#ffb59f}
-body.expanded #voice{display:none}
+/* Keep the mic visible alongside Stop while viewing the expanded screen. */
+body.expanded #voice{position:fixed;right:10px;top:calc(8px + env(safe-area-inset-top));margin:0;max-width:calc(100% - 20px);display:flex;flex-direction:column;align-items:flex-end}
+body.expanded #talk{width:auto;min-height:44px;padding:0 14px;gap:8px;font-size:14px}
+body.expanded #voiceHelp.bad{display:block;background:var(--bg);padding:8px;border-radius:10px;max-width:32ch}
 
 #screenError{font-size:14px;line-height:1.35;max-width:34ch;color:#ffb59f;padding:0 12px;font-weight:450}
 #screenError:empty{display:none}

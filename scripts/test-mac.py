@@ -24,7 +24,7 @@ try:
         conn.close()
         return data
 
-    for path in ("/command", "/frame", "/status", "/stop", "/voice-ticket", "/voice"):
+    for path in ("/command", "/frame", "/status", "/stop", "/voice-ticket", "/voice-standby", "/voice"):
         call(path, 401, key="")
         call(path, 401, key="wrong", body="{}")
     call("/command", 404)

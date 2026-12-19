@@ -84,7 +84,7 @@ final class VoiceOutput {
 
     func enqueue(_ data: Data) throws {
         guard data.count == 640, let queue, let buffer = pool.take(), pinned(queue) else {
-            throw Failure("Audio route changed or audio fell behind. Hold again.")
+            throw Failure("Audio route changed or audio fell behind. Tap again.")
         }
         data.copyBytes(to: buffer.pointee.mAudioData.assumingMemoryBound(to: UInt8.self), count: data.count)
         buffer.pointee.mAudioDataByteSize = UInt32(data.count)
