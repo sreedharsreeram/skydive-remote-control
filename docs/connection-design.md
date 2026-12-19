@@ -36,6 +36,8 @@ The account service handles sign-in and discovery. Live commands, audio and fram
 
 ## Which identity can we use?
 
+On September 29, 2026, [T3 Code announced it was a Sign in with ChatGPT launch partner](https://x.com/t3dotcodes/status/2105014171012313129) ([archived post](https://teapawt.net/t3dotcodes/status/2105014171012313129)). The announcement describes signing in and sending prompts. It leaves open whether T3 has separate approval for identity-only login.
+
 [T3 Connect uses Clerk](https://github.com/pingdotgg/t3code/blob/29fd5c7892f8c268ff016396c035216652230806/docs/internals/06_t3-connect.md). Its [ChatGPT provider](https://github.com/pingdotgg/t3code/blob/29fd5c7892f8c268ff016396c035216652230806/apps/server/src/provider/CodexChatGptAuth.ts#L620-L645) separately requests permission to run eligible AI requests against a user’s plan. This project controls an existing Mac app and only needs identity. It should never request plan usage just to sign in or read credentials from ChatGPT or Codex.
 
 **Preferred if available.** Use [Continue with ChatGPT](https://developers.openai.com/siwc/website) through a registered website client. OpenAI currently limits [identity-only registration](https://developers.openai.com/siwc/request-client-id) to selected partners. Verify eligibility before building this path. The [open-source plan integration](https://developers.openai.com/cookbook/articles/sign-in-with-chatgpt) is a different authorization.
