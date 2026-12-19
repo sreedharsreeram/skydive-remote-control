@@ -18,7 +18,7 @@ final class VoiceOutput {
         return value?.takeRetainedValue() as String?
     }
 
-    static func inputUID() throws -> String {
+    static func inputDevice() throws -> (id: AudioDeviceID, uid: String) {
         var device = AudioDeviceID(0)
         var size = UInt32(MemoryLayout.size(ofValue: device))
         var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultInputDevice,
@@ -27,9 +27,9 @@ final class VoiceOutput {
                                          &size, &device) == noErr,
               string(device, kAudioObjectPropertyName) == "BlackHole 2ch",
               let uid = string(device, kAudioDevicePropertyDeviceUID), uid.hasPrefix("BlackHole2ch") else {
-            throw Failure("Set Mac System Settings → Sound → Input to BlackHole 2ch, then open Skydive in Voice mode.")
+            throw Failure("Set Mac System Settings → Sound → Input to BlackHole 2ch, then reopen Skydive.")
         }
-        return uid
+        return (device, uid)
     }
 
     // AudioQueueStop waits for its callbacks, so they cannot run on the
@@ -47,7 +47,7 @@ final class VoiceOutput {
     private let uid: String
 
     init() throws {
-        uid = try Self.inputUID()
+        uid = try Self.inputDevice().uid
         var format = AudioStreamBasicDescription(mSampleRate: 16_000, mFormatID: kAudioFormatLinearPCM,
             mFormatFlags: kLinearPCMFormatFlagIsSignedInteger | kLinearPCMFormatFlagIsPacked,
             mBytesPerPacket: 2, mFramesPerPacket: 1, mBytesPerFrame: 2, mChannelsPerFrame: 1,

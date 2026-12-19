@@ -35,6 +35,8 @@ final class Companion: NSObject, NSApplicationDelegate {
         }
     }
 
+    func applicationWillTerminate(_ notification: Notification) { router.voice.cancel() }
+
     private func refresh() {
         item.button?.title = !router.enabled ? "Remote • Paused" : (router.sharing ? "Remote • Screen" : "Remote")
         let menu = NSMenu()

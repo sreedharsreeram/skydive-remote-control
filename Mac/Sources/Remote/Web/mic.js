@@ -67,6 +67,7 @@ async function beginVoice(pointerId) {
     ]);
     if (call.ended) return;
     if (ctx.sampleRate < 16000) throw Error('Microphone sample rate is too low.');
+    voiceHelp.textContent = 'Waiting for Skydive’s microphone…';
     const socket = call.socket = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') +
                                               location.host + '/voice', ticket);
     const fail = () => {
@@ -88,7 +89,7 @@ async function beginVoice(pointerId) {
         const ok = received === call.frames && received >= 2;
         closeVoice(ok ? 'Mic off · Mac received ' + (received / 50).toFixed(1) + ' s of audio.' :
           'Mic off · Hold longer to send audio.', !ok);
-      } else if (!call.ended) closeVoice(data, true);
+      } else if (data !== 'ready') closeVoice(data, true);
     };
   } catch (e) {
     if (currentVoice === call) closeVoice(e.name === 'NotAllowedError' ?

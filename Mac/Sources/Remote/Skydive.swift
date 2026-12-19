@@ -48,8 +48,8 @@ struct Skydive {
 
     var status: String {
         guard let process else { return "Open Skydive in ChatGPT on your Mac. Use Voice for audio or Typing for text." }
-        guard AXIsProcessTrusted() else { return "Text and Stop need Mac access. Enable Skydive Remote under Privacy & Security → Device Control and Data Access or Accessibility." }
-        guard let field = editor(process.processIdentifier) else { return "For voice, leave Skydive listening. For text, open Skydive and switch to Typing (⌘D)." }
+        guard AXIsProcessTrusted() else { return "Auto Voice, text and Stop need Mac access. Enable Skydive Remote under Privacy & Security → Device Control and Data Access or Accessibility." }
+        guard let field = editor(process.processIdentifier) else { return "Hold to talk starts Voice. For text, open Skydive and switch to Typing (⌘D)." }
         return field.string(kAXValueAttribute) == "" ? "Ready for instructions." : "Check the draft on your Mac."
     }
 
@@ -71,10 +71,10 @@ struct Skydive {
 
     // Send only to Skydive's PID. Never paste through the system clipboard or
     // type into whichever window happens to be frontmost.
-    private func key(_ code: CGKeyCode, pid: pid_t, text: String? = nil) -> Bool {
+    private func key(_ code: CGKeyCode, pid: pid_t, text: String? = nil, flags: CGEventFlags = []) -> Bool {
         guard let down = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: true),
               let up = CGEvent(keyboardEventSource: nil, virtualKey: code, keyDown: false) else { return false }
-        down.flags = []; up.flags = []
+        down.flags = flags; up.flags = flags
         if let text {
             let chars = Array(text.utf16)
             down.keyboardSetUnicodeString(stringLength: chars.count, unicodeString: chars)
@@ -123,5 +123,85 @@ struct Skydive {
             }
         }
         return cancelled
+    }
+}
+
+extension Skydive {
+    @MainActor
+    struct Microphone: VoiceTarget {
+        private let app: NSRunningApplication
+        private let sky = Skydive()
+        private var pid: pid_t { app.processIdentifier }
+
+        init() throws {
+            guard let running = Skydive().process else {
+                throw VoiceOutput.Failure("Open Skydive in ChatGPT on your Mac, then hold again.")
+            }
+            app = running
+        }
+
+        func route() throws -> MicRoute {
+            guard !app.isTerminated, Skydive.unlocked else {
+                throw VoiceOutput.Failure("Skydive closed or the Mac locked.")
+            }
+            return try MicRoute.read(pid: pid)
+        }
+
+        private func button(_ name: String) -> AXUIElement? {
+            sky.launcher(pid)?.find { $0.matches(kAXButtonRole, name) }
+        }
+
+        private func press(_ element: AXUIElement) -> Bool {
+            AXUIElementPerformAction(element, kAXPressAction as CFString) == .success
+        }
+
+        func startListening() async throws {
+            guard AXIsProcessTrusted() else {
+                throw VoiceOutput.Failure("Allow Skydive Remote in Mac Accessibility or Device Control and Data Access, or turn on Voice in Skydive yourself.")
+            }
+            if sky.launcher(pid) == nil {
+                app.activate(options: [])
+                let ax = AXUIElementCreateApplication(pid)
+                if let bar = ax.attribute(kAXMenuBarAttribute), CFGetTypeID(bar) == AXUIElementGetTypeID(),
+                   let show = (bar as! AXUIElement).find({
+                       $0.matches(kAXMenuItemRole, "Show Skydive") || $0.matches(kAXMenuItemRole, "Open Skydive")
+                   }) { _ = press(show) }
+            }
+            var expanded = false
+            for _ in 0..<15 {
+                try Task.checkCancellation()
+                guard try route() == .idle else {
+                    throw VoiceOutput.Failure("Skydive’s input changed. Hold again.")
+                }
+                let field = sky.editor(pid)
+                if let field, field.string(kAXValueAttribute) != "" {
+                    throw VoiceOutput.Failure("Finish the draft in Skydive before using voice.")
+                }
+                if let unmute = button("Unmute microphone") {
+                    guard press(unmute) else { break }
+                    return
+                }
+                if let expand = button("Expand voice input"), !expanded {
+                    expanded = press(expand)
+                } else if field != nil, button("Mute microphone") == nil {
+                    // Only toggle from a known empty Typing launcher. Never post a global shortcut.
+                    if app.isActive, let window = sky.launcher(pid),
+                       let focused = AXUIElementCreateApplication(pid).attribute(kAXFocusedWindowAttribute),
+                       CFEqual(window, focused) {
+                        guard sky.key(2, pid: pid, flags: .maskCommand) else { break }
+                        return
+                    }
+                    app.activate(options: [])
+                }
+                try await Task.sleep(for: .milliseconds(100))
+            }
+            throw VoiceOutput.Failure("Open the Skydive launcher on your Mac and check its microphone button, then hold again.")
+        }
+
+        func muteIfListening() -> Bool {
+            guard !app.isTerminated else { return true }
+            if let mute = button("Mute microphone") { return press(mute) }
+            return button("Unmute microphone") != nil
+        }
     }
 }

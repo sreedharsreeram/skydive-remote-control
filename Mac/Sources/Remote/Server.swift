@@ -93,6 +93,7 @@ final class Router {
                   command.instruction.utf16.count <= 1000,
                   command.instruction.rangeOfCharacter(from: .controlCharacters.union(.newlines)) == nil
             else { return Reply(.badRequest, "Use one line of up to 1,000 characters.") }
+            guard !voice.busy else { return Reply(.conflict, "Finish speaking before sending text.") }
             guard !sending else { return Reply(.conflict, "Another command is being entered.") }
             if demo { demoRunning = true; return Reply(.ok, "Demo command received.") }
             sending = true

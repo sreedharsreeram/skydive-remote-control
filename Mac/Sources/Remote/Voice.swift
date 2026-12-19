@@ -10,6 +10,9 @@ final class Voice {
     private var ticket: (value: String, expiry: ContinuousClock.Instant)?
     private var client: Channel?
     private var output: VoiceOutput?
+    private var listener: VoiceListener?
+    private var ready = false
+    var busy: Bool { client != nil }
     private var watchdog: Task<Void, Never>?
     private var deadline = ContinuousClock.now
     private var received = 0
@@ -20,7 +23,7 @@ final class Voice {
     func issue() -> Reply {
         guard client == nil else { return Reply(.conflict, "Another phone is talking.") }
         if !demo {
-            do { _ = try VoiceOutput.inputUID() }
+            do { _ = try VoiceOutput.inputDevice() }
             catch { return Reply(.conflict, Self.reason(error)) }
         }
         let value = "ptt." + UUID().uuidString
@@ -49,31 +52,47 @@ final class Voice {
         guard enabled, client == nil, channel.isActive, demo || Skydive.unlocked else {
             return tell(channel, "Mac unavailable or busy.", close: true)
         }
-        do {
-            if !demo { output = try VoiceOutput() }
-        } catch { return tell(channel, Self.reason(error), close: true) }
         client = channel
         received = 0
         ended = false
-        deadline = .now + .seconds(8)
-        let limit = ContinuousClock.now + .seconds(65)
+        ready = false
         watchdog = Task { [weak self] in
-            while !Task.isCancelled {
-                try? await Task.sleep(for: .milliseconds(250))
-                guard !Task.isCancelled, let self, self.client === channel else { return }
-                if ContinuousClock.now >= self.deadline || ContinuousClock.now >= limit ||
-                    (!self.demo && (!Skydive.unlocked || (try? VoiceOutput.inputUID()) == nil)) {
-                    self.cancel()
-                    return
+            guard let self, self.client === channel, !Task.isCancelled else { return }
+            do {
+                if !self.demo {
+                    let listener = try VoiceListener(Skydive.Microphone())
+                    self.listener = listener
+                    try await listener.prepare()
+                    try Task.checkCancellation()
+                    guard self.client === channel, channel.isActive else { throw CancellationError() }
+                    self.output = try VoiceOutput()
+                    try listener.check()
                 }
+                self.ready = true
+                self.tell(channel, "ready")
+                self.deadline = .now + .seconds(8)
+                let limit = ContinuousClock.now + .seconds(65)
+                while !Task.isCancelled {
+                    try await Task.sleep(for: .milliseconds(250))
+                    guard self.client === channel else { return }
+                    if ContinuousClock.now >= self.deadline || ContinuousClock.now >= limit {
+                        self.cancel()
+                        return
+                    }
+                    try self.listener?.check()
+                }
+            } catch {
+                if self.client === channel { self.cancel(Self.reason(error)) }
             }
         }
-        tell(channel, "ready")
     }
 
     func receive(_ data: Data, on channel: Channel) {
-        guard client === channel, !ended else { return }
-        do { try output?.enqueue(data) }
+        guard client === channel, ready, !ended else { return }
+        do {
+            if received == 0 { try listener?.check() }
+            try output?.enqueue(data)
+        }
         catch { cancel(Self.reason(error)); return }
         received += 1
         deadline = .now + .seconds(2)
@@ -82,10 +101,13 @@ final class Voice {
 
     func finish(_ channel: Channel) {
         guard client === channel, !ended else { return }
+        guard ready else { return cancel() }
         ended = true
         // Drain only the bounded tail that was captured before release.
         DispatchQueue.main.asyncAfter(deadline: .now() + 0.22) { [weak self] in
             guard let self, self.client === channel else { return }
+            do { try self.listener?.check() }
+            catch { self.cancel(Self.reason(error)); return }
             self.cancel("ended \(self.received)")
         }
     }
@@ -99,7 +121,13 @@ final class Voice {
         watchdog?.cancel()
         watchdog = nil
         output = nil
-        if let client, client.isActive { tell(client, reason, close: true) }
+        ready = false
+        let muted = listener?.stop() ?? true
+        listener = nil
+        if let client, client.isActive {
+            let message = muted ? reason : "Check the Mac. Skydive may still be listening."
+            tell(client, message, close: true)
+        }
         client = nil
     }
 }
@@ -111,7 +139,7 @@ private final class VoiceHandler: ChannelInboundHandler, @unchecked Sendable {
 
     func handlerAdded(context: ChannelHandlerContext) {
         let channel = context.channel
-        DispatchQueue.main.async { [router] in router.voice.begin(channel, enabled: router.enabled) }
+        DispatchQueue.main.async { [router] in router.voice.begin(channel, enabled: router.enabled && !router.sending) }
     }
     func channelRead(context: ChannelHandlerContext, data: NIOAny) {
         let frame = unwrapInboundIn(data)

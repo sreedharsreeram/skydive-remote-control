@@ -12,6 +12,8 @@ jobs:
           persist-credentials: false
       - name: Build Mac companion
         run: CONFIG=debug scripts/build-mac.sh
+      - name: Check voice activation and cleanup
+        run: scripts/test-listener.sh
       - name: Check HTTP API
         run: python3 scripts/test-mac.py
       - name: Install browser tests
