@@ -46,6 +46,7 @@ async function request(path, body, signal) {
 }
 
 function unpair() {
+  closeVoice("Mic off");
   session++;
   command++;
   key = null;
@@ -99,6 +100,7 @@ $('#composer').onsubmit = async event => {
   finally { $('#send').disabled = false; }
 };
 $('#stop').onclick = async () => {
+  closeVoice('Mic off');
   const id = ++command;
   $('#stop').disabled = $('#send').disabled = true;
   notice('Stopping…');

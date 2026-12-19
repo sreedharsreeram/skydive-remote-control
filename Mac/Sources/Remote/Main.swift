@@ -66,6 +66,7 @@ final class Companion: NSObject, NSApplicationDelegate {
     @objc private func toggle() {
         router.generation += 1
         router.enabled.toggle()
+        router.voice.cancel()
         router.sharing = false
         refresh()
     }

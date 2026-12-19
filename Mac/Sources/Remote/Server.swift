@@ -23,7 +23,7 @@ struct Reply {
         "/": "text/html; charset=utf-8", "/app.js": "text/javascript",
         "/style.css": "text/css", "/app.webmanifest": "application/manifest+json",
         "/icon.png": "image/png", "/touch.png": "image/png", "/small.png": "image/png",
-        "/sw.js": "text/javascript"
+        "/mic.js": "text/javascript", "/pcm.js": "text/javascript", "/sw.js": "text/javascript"
     ]
 
     static func asset(_ path: String) -> Reply? {
@@ -53,9 +53,11 @@ final class Router {
     var generation = 0
     var demoRunning = false
     let sky = Skydive()
+    let voice: Voice
 
     init(demo: Bool) {
         self.demo = demo
+        voice = Voice(demo: demo)
         sharing = demo
     }
 
@@ -68,7 +70,7 @@ final class Router {
             if demo { return Reply(.ok, demoRunning ? "Demo command received." : "Demo ready.") }
             return Reply(.ok, sky.status)
         case (.GET, "/frame"):
-            guard sharing else { return Reply(.forbidden, "Enable screen sharing in the Mac menu.") }
+            guard sharing else { return Reply(.forbidden, "On your Mac, choose Remote → Share Main Display in the top menu bar.") }
             guard !capturing else { return Reply(.tooManyRequests, "Preview busy.") }
             capturing = true
             defer { capturing = false }
@@ -78,7 +80,10 @@ final class Router {
                 return Reply(.serviceUnavailable, "Check Screen Recording permission and Mac display.")
             }
             return Reply(jpeg: jpeg)
+        case (.POST, "/voice-ticket"):
+            return voice.issue()
         case (.POST, "/stop"):
+            voice.cancel()
             generation += 1
             if demo { demoRunning = false; return Reply(.ok, "Demo stopped.") }
             return sky.stop()
@@ -99,7 +104,7 @@ final class Router {
 }
 
 // One small request per connection. No arbitrary key, file or shell operations.
-private final class HTTPHandler: ChannelInboundHandler, @unchecked Sendable {
+private final class HTTPHandler: ChannelInboundHandler, RemovableChannelHandler, @unchecked Sendable {
     typealias InboundIn = HTTPServerRequestPart
     typealias OutboundOut = HTTPServerResponsePart
     let token: String
@@ -107,11 +112,12 @@ private final class HTTPHandler: ChannelInboundHandler, @unchecked Sendable {
     var head: HTTPRequestHead?
     var body = Data()
     var done = false
+    var timeout: Scheduled<Void>?
     init(token: String, router: Router) { self.token = token; self.router = router }
 
     func channelActive(context: ChannelHandlerContext) {
         let channel = context.channel
-        channel.eventLoop.scheduleTask(in: .seconds(12)) { [weak channel] in
+        timeout = channel.eventLoop.scheduleTask(in: .seconds(12)) { [weak channel] in
             channel?.close(promise: nil)
         }
         context.fireChannelActive()
@@ -171,8 +177,15 @@ func listen(token: String, router: Router, port: Int) throws -> Channel {
     try ServerBootstrap(group: MultiThreadedEventLoopGroup.singleton)
         .serverChannelOption(ChannelOptions.socketOption(.so_reuseaddr), value: 1)
         .childChannelInitializer { channel in
-            channel.pipeline.configureHTTPServerPipeline().flatMap {
-                channel.pipeline.addHandler(HTTPHandler(token: token, router: router))
+            let http = HTTPHandler(token: token, router: router)
+            return channel.pipeline.configureHTTPServerPipeline(withServerUpgrade: (
+                upgraders: [voiceUpgrader(router: router)],
+                completionHandler: { context in
+                    http.timeout?.cancel()
+                    context.pipeline.removeHandler(http, promise: nil)
+                }
+            )).flatMap {
+                channel.pipeline.addHandler(http)
             }
         }.bind(host: "127.0.0.1", port: port).wait()
 }

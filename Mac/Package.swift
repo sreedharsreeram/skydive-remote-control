@@ -9,6 +9,7 @@ let package = Package(
     targets: [
         .executableTarget(name: "Remote", dependencies: [
             .product(name: "NIOPosix", package: "swift-nio"),
+            .product(name: "NIOWebSocket", package: "swift-nio"),
             .product(name: "NIOHTTP1", package: "swift-nio")
         ], resources: [.copy("Web")]),
     ]

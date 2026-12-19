@@ -37,6 +37,7 @@ async function main() {
     await page.locator('canvas').waitFor();
     await fits();
     if (process.env.CAPTURE) await page.screenshot({path: '.build/remote.png'});
+    await require('./test-voice.cjs')(page);
     await page.fill('#instruction', 'Open Notes');
     await page.click('#send');
     await status('Demo command received');

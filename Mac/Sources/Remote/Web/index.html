@@ -11,6 +11,7 @@
   <link rel="manifest" href="/app.webmanifest">
   <link rel="stylesheet" href="/style.css">
   <script defer src="/app.js"></script>
+  <script defer src="/mic.js"></script>
 </head>
 <body>
 <header>
@@ -63,6 +64,14 @@
       <button id="pip" hidden>Picture in Picture</button>
       <button id="expand">Expand</button>
     </div>
+    <div id="voice">
+      <button id="talk" type="button" aria-pressed="false" aria-describedby="voiceHelp">
+        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg>
+        <span>Hold to talk</span>
+        <progress aria-label="Microphone level" id="meter" value="0" max="1"></progress>
+      </button>
+      <p id="voiceHelp" class="hint" role="status">Open Skydive in Voice mode on the Mac first.</p>
+    </div>
     <form id="composer">
       <label for="instruction">Instruction</label>
       <textarea id="instruction" rows="3" maxlength="1000" required placeholder="What should Skydive do?"></textarea>
@@ -71,7 +80,7 @@
         <button id="send" class="primary">Send <span>↑</span></button>
       </div>
     </form>
-    <p class="hint">Use the microphone on your keyboard to dictate.</p>
+    <p class="hint">For text commands, switch Skydive to typing mode.</p>
   </section>
   <p role="status" id="message"></p>
 </main>
