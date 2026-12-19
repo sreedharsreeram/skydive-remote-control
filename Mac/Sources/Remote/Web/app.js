@@ -9,7 +9,12 @@ screenError.id = 'screenError';
 screenError.setAttribute('role', 'alert');
 $('#watch').append(screenError);
 
+let noticeTimer;
 function notice(text, problem = false) {
+  clearTimeout(noticeTimer);
+  if (text && !$('#console').hidden) {
+    noticeTimer = setTimeout(() => { $('#message').textContent = ''; }, problem ? 8000 : 4500);
+  }
   $('#message').textContent = text;
   $('#message').classList.toggle('bad', problem);
 }
@@ -66,9 +71,8 @@ function unpair() {
   sessionStorage.removeItem('remoteKey');
   $('#demo').hidden = true;
   hideScreen();
-  $('#instruction').value = '';
   $('#key').value = '';
-  $('#console').hidden = $('#disconnect').hidden = true;
+  $('#console').hidden = $('#refresh').hidden = $('#disconnect').hidden = true;
   $('#pair').hidden = false;
   notice('');
 }
@@ -83,8 +87,8 @@ async function pair() {
     $('#demo').hidden = key !== 'demo';
     $('#key').value = '';
     $('#pair').hidden = true;
-    $('#console').hidden = $('#disconnect').hidden = false;
-    notice(result);
+    $('#console').hidden = $('#refresh').hidden = $('#disconnect').hidden = false;
+    notice(key === 'demo' || result.includes('need Mac access') || result.startsWith('Open Skydive') ? result : '');
     warmVoice();
   } catch (e) { notice(e.message, true); }
   finally { $('#connect').disabled = false; }
@@ -97,42 +101,23 @@ $('#pairForm').onsubmit = event => {
 };
 $('#disconnect').onclick = unpair;
 $('#refresh').onclick = pair;
-$('#composer').onsubmit = async event => {
-  event.preventDefault();
-  const text = $('#instruction').value.trim();
-  if (!text || $('#send').disabled) return;
-  if (/[\r\n]/.test(text)) return notice('Send one line at a time.', true);
-  const id = ++command;
-  $('#send').disabled = true;
-  notice('Sending…');
-  try {
-    const answer = await request('command', {instruction: text});
-    if (id !== command) return;
-    if ($('#instruction').value.trim() === text) $('#instruction').value = '';
-    notice(answer);
-  } catch (e) { if (id === command) notice(e.message, true); }
-  finally { $('#send').disabled = false; }
-};
 $('#stop').onclick = async () => {
+  clearStandby();
   closeVoice('Mic off');
   const id = ++command;
-  $('#stop').disabled = $('#send').disabled = true;
+  $('#stop').disabled = true;
   notice('Stopping…');
   try {
     const answer = await request('stop', {});
     if (id === command) notice(answer);
   } catch (e) { notice('Stop unconfirmed. ' + e.message, true); }
-  finally { $('#stop').disabled = $('#send').disabled = false; }
+  finally { $('#stop').disabled = false; warmVoice(); }
 };
 
-function expanded(active) {
-  document.body.classList.toggle('expanded', active);
-  $('#expand').textContent = active ? 'Shrink' : 'Expand';
-}
 function hideScreen() {
   preview?.abort();
   preview = null;
-  expanded(false);
+  exitPlayer();
   if (document.pictureInPictureElement) document.exitPictureInPicture().catch(() => {});
   video.srcObject?.getTracks().forEach(track => track.stop());
   video.srcObject = null;
@@ -208,29 +193,26 @@ async function watch() {
         $('#watch').hidden = true;
         canvas.hidden = $('.controls').hidden = false;
         preparePiP(signal);
+        showPlayer();
       }
-      await new Promise(resolve => setTimeout(resolve, 250));
+      await new Promise(resolve => setTimeout(resolve, 80));
     }
   } catch (e) {
     if (signal.aborted) return;
     hideScreen();
     $('#watch span').textContent = 'Retry preview';
     screenError.textContent = e.status === 403 ?
-      'On the Mac, open Remote next to the clock and choose Share Main Display. Look for Remote • Screen.' :
+      'On your Mac, choose Remote → Share Main Display. If it stays off, open Remote → Set Up Remote.' :
       e.message || 'Preview unavailable. Check the Mac and retry.';
   }
 }
 $('#watch').onclick = watch;
 $('#hide').onclick = hideScreen;
-$('#expand').onclick = () => {
-  expanded(!document.body.classList.contains('expanded'));
-  notice('');
-};
 $('#pip').onclick = async () => {
   try {
     if (document.pictureInPictureElement) await document.exitPictureInPicture();
     else await video.requestPictureInPicture();
-  } catch { notice('Floating video unavailable. Use Expand instead.', true); }
+  } catch { notice('Floating video unavailable. Try full screen.', true); }
 };
 function background() {
   if (document.hidden && !document.pictureInPictureElement) hideScreen();

@@ -1,12 +1,12 @@
 # Skydive Remote
 
-Control [Skydive on your Mac](https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows) from an iPhone. Tap to talk, type or dictate an instruction, watch your main display, and tap **Stop** to interrupt Skydive. Add the web app to your Home Screen from Safari. No App Store account, Xcode project, or hosted backend is needed on the phone.
+Control [Skydive on your Mac](https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows) from an iPhone. Tap to talk, watch your main display and tap **Stop Skydive** to interrupt Skydive. Add the web app to your Home Screen from Safari. No App Store account, Xcode project, or hosted backend is needed on the phone.
 
 **Experimental, independent project.** The Mac companion drives the English Skydive UI through Accessibility. A Skydive update can change those controls. Test with a harmless task while you are at your Mac before relying on it remotely.
 
 <p>
   <img src="docs/pair.png" width="280" alt="Pair your Mac in Safari">
-  <img src="docs/remote.png" width="280" alt="Remote with a simulated display and command controls">
+  <img src="docs/remote.png" width="280" alt="Remote with a simulated display and microphone">
 </p>
 
 ## Try a simulated Mac
@@ -20,7 +20,7 @@ scripts/build-mac.sh
 "out/Skydive Remote.app/Contents/MacOS/Remote" --demo
 ```
 
-The terminal prints a local port and the word `demo`. Visit `http://127.0.0.1:PORT` on the Mac using that port. Enter **demo** as the pairing key. Try Show screen, Send, Expand, and Stop. Demo mode serves a color chart and simulated responses. It never reads your display or sends input to Skydive. Tap to talk still sends audio to the demo server, which counts and discards the packets. Press Control-C to exit.
+The terminal prints a local port and the word `demo`. Visit `http://127.0.0.1:PORT` on the Mac using that port. Enter **demo** as the pairing key. Try Show screen, Rotate, Full screen and Stop Skydive. Demo mode serves a color chart and simulated responses. It never reads your display or sends input to Skydive. Tap to talk still sends audio to the demo server, which counts and discards the packets. Press Control-C to exit.
 
 To try the demo on iPhone, follow the private connection instructions below using the printed port in place of 8787.
 
@@ -37,9 +37,9 @@ tailscale serve 8787
 
 5. On the iPhone open the printed HTTPS URL in Safari. Choose **Share → Add to Home Screen**, enable **Open as Web App**, and tap **Add**. [Apple's instructions](https://support.apple.com/guide/iphone/iphea86e5236/ios) show where to find the action.
 6. Open the Home Screen app. Choose **Remote → Copy Pairing Key** on your Mac and paste it on your iPhone using Universal Clipboard if available. The companion clears its clipboard entry after 90 seconds. Pair inside the installed app because the browser and Home Screen app may have separate sessions.
-7. Tap **Show screen**. Try “Tell me which app is visible. Don’t change anything.” Check the Mac before sending another request. **Connected** indicates the last successful connection. Tap it to refresh the launcher status.
+7. Tap **Show screen**. After voice setup, tap the mic, wait for green and try “Tell me which app is visible. Don’t change anything.” Check the Mac before sending another request. **Connected** indicates the last successful connection. Tap it to refresh the launcher status.
 
-Use **Hide screen** to stop viewing. **Stop** requests a stop in Skydive. Hiding the preview, closing Safari, unpairing or losing the connection does not stop an ongoing task. If Stop fails, use the Stop button on the Mac. A network timeout can leave the outcome uncertain. Check the screen before retrying.
+Turn your phone sideways to fill the screen, or tap **Rotate display** to turn the picture manually. Tap the picture to reveal the controls. **Full screen** fills the available viewport when the browser cannot hide its own toolbar. **Hide screen** (pause icon) closes the preview. **Stop Skydive** requests a stop in Skydive. Hiding the preview, closing Safari, unpairing or losing the connection does not stop an ongoing task. If Stop fails, use the Stop button on the Mac. A network timeout can leave the outcome uncertain. Check the screen before retrying.
 
 ## Tap to talk
 
@@ -56,9 +56,9 @@ If the permission switch is already on but Remote reports an access error after 
 
 Capture stops on the second tap, page hide, focus loss, unpairing, disconnect or after 60 seconds. The companion sends 16 kHz mono PCM to the BlackHole output queue only. No audio is saved by the companion. Only use trusted HTTPS connections. A TLS-terminating proxy can access audio, screen contents and credentials. Anyone with the key and network access can supply audio while BlackHole is selected.
 
-## Dictation and Siri
+## Siri
 
-For voice input, tap the instruction field, use iPhone keyboard dictation, review the text, then tap **Send**.
+For Shortcuts, switch Skydive to typing mode with its Instructions field empty.
 
 For hands-free use, make a personal [Apple Shortcut](https://support.apple.com/guide/shortcuts/run-shortcuts-with-siri-apd07c25bb38/ios) called **Ask Skydive**.
 
@@ -76,8 +76,8 @@ Siri speaks a submission acknowledgement. There is no verified task completion s
 - The server listens on `127.0.0.1` only. Serve it privately over HTTPS. Public tunnels expose the pairing page to the internet. Use a private network for regular use and avoid public port forwarding. Anyone who has network access and the session key can issue instructions and view the display when sharing is enabled.
 - The web app stores the key in session storage. There is no offline queue. The server does not log instructions or save frames. Skydive itself is subject to OpenAI's data handling practices.
 - **Pause Remote** blocks new commands and turns off screen sharing. **Quit and Revoke Key** invalidates the key. Neither cancels work already submitted to Skydive.
-- The screen is a read-only JPEG preview, refreshed up to four times a second. **Expand** works in the web app. Picture in Picture is experimental and shown only on compatible browsers. iOS may suspend background updates. Dynamic Island requires a native app extension.
-- The companion expects a visible English launcher in typing mode. It refuses to overwrite a draft or submit mismatched text. It targets the Skydive process. If a partial draft remains, clear it on the Mac before retrying. A successful send means Return was posted to Skydive.
+- The screen is a read-only JPEG preview, updated one frame at a time. Refresh speed depends on capture time and network latency. Picture in Picture is experimental and shown only on compatible browsers. iOS may suspend background updates. Dynamic Island requires a native app extension.
+- For text commands the companion expects a visible English launcher in typing mode. It refuses to overwrite a draft or submit mismatched text. It targets the Skydive process. If a partial draft remains, clear it on the Mac before retrying. A successful send means Return was posted to Skydive.
 - Keep secrets and consequential actions out of tests. There is no automatic approval or lock-screen bypass.
 
 ## Development
@@ -106,6 +106,6 @@ node scripts/test-web.cjs
 WEBKIT=1 node scripts/test-web.cjs
 ```
 
-The listener tests use a simulated audio route to check activation, cancellation, and mute ownership. HTTP and browser tests run against demo mode. They cover authentication, request validation, mobile layouts, pairing, preview, submission, stop and unpairing. They also exercise the voice stream, tap-to-mute, cancellation during startup, interruption and ticket replay with a synthetic oscillator. They do not verify the BlackHole driver, an actual Skydive task or a physical iPhone.
+The listener tests use a simulated audio route to check activation, cancellation, and mute ownership. HTTP and browser tests run against demo mode. They cover authentication, request validation, mobile layouts, pairing, preview, rotation, full screen, submission, stop and unpairing. They also exercise the voice stream, tap-to-mute, cancellation during startup, interruption and ticket replay with a synthetic oscillator. They do not verify the BlackHole driver, an actual Skydive task or a physical iPhone.
 
 [MIT license](LICENSE)

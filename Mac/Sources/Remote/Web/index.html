@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#101117">
+  <meta name="theme-color" content="#0b0c12">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <title>Skydive Remote</title>
   <link rel="apple-touch-icon" href="/touch.png">
@@ -12,12 +12,14 @@
   <link rel="stylesheet" href="/style.css">
   <script defer src="/app.js"></script>
   <script defer src="/mic.js"></script>
+  <script defer src="/player.js"></script>
 </head>
 <body>
 <header>
   <img src="/small.png" alt="" width="38" height="38">
   <h1>Skydive <span>Remote</span></h1>
-  <button id="disconnect" hidden>Unpair</button>
+  <button id="refresh" hidden aria-label="Check Mac status"><i></i><span id="linkState">Connected</span></button>
+  <button id="disconnect" hidden aria-label="Unpair Mac" title="Unpair Mac"><svg viewBox="0 0 24 24"><path d="M10 4H5a2 2 0 0 0-2 2v12a2 2 0 0 0 2 2h5M9 12h12m-5-5 5 5-5 5"/></svg></button>
 </header>
 <main>
   <p id="demo" hidden>Demo mode · Simulated screen and commands</p>
@@ -38,49 +40,39 @@
       </svg>
     </div>
     <h2>Pair your Mac</h2>
-    <p>In the Mac menu bar, choose <strong>Remote → Copy Pairing Key</strong>. Paste it here to connect.</p>
+    <p>On your Mac, open <strong>Remote</strong> next to the clock and choose <strong>Copy Pairing Key</strong>.</p>
     <form id="pairForm">
       <label for="key">Pairing key</label>
       <input id="key" type="password" placeholder="Paste your key" autocomplete="off" required>
       <button class="primary" id="connect">Connect to Mac <span>→</span></button>
     </form>
-    <p class="hint">The key stays in this session. Quitting the Mac companion revokes it.</p>
+    <p class="hint">Your connection lasts until you unpair or quit Remote on your Mac.</p>
   </section>
   <section id="console" hidden>
-    <div class="row">
-      <h2>Mac display</h2>
-      <button id="refresh" aria-label="Check Mac status"><i></i><span id="linkState">Connected</span> ↻</button>
-    </div>
     <div id="screen">
-      <canvas hidden aria-label="Main Mac display"></canvas>
+      <canvas hidden aria-label="Live Mac display"></canvas>
       <video muted playsinline aria-hidden="true"></video>
       <button id="watch">
-        <svg width="34" height="34" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.7"><rect x="2" y="4" width="28" height="19" rx="3"/><path d="M16 23v5m-7 0h14"/></svg>
+        <svg viewBox="0 0 48 48" aria-hidden="true"><rect x="4" y="7" width="40" height="28" rx="5"/><path d="M16 42h16m-8-7v7"/><path d="m21 16 8 5-8 5Z" fill="currentColor"/></svg>
         <span>Show screen</span>
       </button>
-    </div>
-    <div class="row controls" hidden>
-      <button id="hide">Hide screen</button>
-      <button id="pip" hidden>Picture in Picture</button>
-      <button id="expand">Expand</button>
+      <div class="controls" hidden>
+        <button id="hide" title="Hide screen" aria-label="Hide screen"><svg viewBox="0 0 24 24"><path d="M7 5v14m10-14v14" stroke-width="4"/></svg></button>
+        <strong class="liveBadge"><i></i>Live</strong>
+        <button id="pip" title="Picture in Picture" aria-label="Picture in Picture" hidden><svg viewBox="0 0 24 24"><rect x="2" y="4" width="20" height="16" rx="3"/><rect x="11" y="11" width="8" height="6" rx="1" fill="currentColor"/></svg></button>
+        <button id="rotate" title="Rotate display" aria-label="Rotate display" aria-pressed="false"><svg viewBox="0 0 24 24"><rect x="5" y="7" width="14" height="10" rx="2" transform="rotate(40 12 12)"/><path d="M12 2a10 10 0 0 1 10 10m0 0-3-3m3 3 1-4M12 22A10 10 0 0 1 2 12m0 0 3 3m-3-3-1 4"/></svg></button>
+        <button id="expand" title="Full screen" aria-label="Full screen"><svg viewBox="0 0 24 24"><path d="M9 3H3v6m12-6h6v6M9 21H3v-6m12 6h6v-6"/></svg></button>
+      </div>
     </div>
     <div id="voice">
       <button id="talk" type="button" aria-pressed="false" aria-describedby="voiceHelp">
-        <svg width="23" height="23" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.8" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg>
+        <b class="orb"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="2" width="6" height="13" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4m-4 0h8"/></svg></b>
         <span>Tap to talk</span>
         <progress aria-label="Microphone level" id="meter" value="0" max="1"></progress>
       </button>
-      <p id="voiceHelp" class="hint" role="status">Tap once to start Voice in Skydive. Tap again to mute.</p>
+      <p id="voiceHelp" class="hint" role="status"></p>
     </div>
-    <form id="composer">
-      <label for="instruction">Instruction</label>
-      <textarea id="instruction" rows="3" maxlength="1000" required placeholder="What should Skydive do?"></textarea>
-      <div class="row">
-        <button id="stop" type="button">■ &nbsp; Stop</button>
-        <button id="send" class="primary">Send <span>↑</span></button>
-      </div>
-    </form>
-    <p class="hint">For text commands, switch Skydive to typing mode.</p>
+    <button id="stop" type="button"><svg viewBox="0 0 16 16"><rect x="3" y="3" width="10" height="10" rx="2" fill="currentColor" stroke="none"/></svg>Stop Skydive</button>
   </section>
   <p role="status" id="message"></p>
 </main>

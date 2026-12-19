@@ -23,7 +23,7 @@ struct Reply {
         "/": "text/html; charset=utf-8", "/app.js": "text/javascript",
         "/style.css": "text/css", "/app.webmanifest": "application/manifest+json",
         "/icon.png": "image/png", "/touch.png": "image/png", "/small.png": "image/png",
-        "/mic.js": "text/javascript", "/pcm.js": "text/javascript", "/sw.js": "text/javascript"
+        "/player.js": "text/javascript", "/mic.js": "text/javascript", "/pcm.js": "text/javascript", "/sw.js": "text/javascript"
     ]
 
     static func asset(_ path: String) -> Reply? {

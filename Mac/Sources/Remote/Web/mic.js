@@ -67,7 +67,8 @@ function micOff(call) {
   call.stream?.getTracks().forEach(track => track.stop());
   call.node?.disconnect();
   call.ctx?.close().catch(() => {});
-  talk.classList.remove('live');
+  talk.classList.remove('live', 'pending');
+  talk.style.removeProperty('--peak');
   talk.setAttribute('aria-pressed', 'false');
   $('#meter').value = 0;
 }
@@ -113,6 +114,7 @@ async function beginVoice() {
   voiceHelp.classList.remove('bad');
   voiceHelp.textContent = 'Starting… Allow microphone access if asked.';
   voiceLabel.textContent = 'Cancel';
+  talk.classList.add('pending');
   call.timer = setTimeout(() => closeVoice('Couldn’t start the mic. Tap again.', true), 15000);
   try {
     const audio = link.audio && link.audio.ctx.state !== 'closed' ? link.audio : audioPipeline();
@@ -178,9 +180,12 @@ function activate(call) {
     const samples = new Int16Array(packet);
     let peak = 0;
     for (const v of samples) peak = Math.max(peak, Math.abs(v));
-    $('#meter').value = Math.min(1, Math.sqrt(peak / 18000));
+    const level = Math.min(1, Math.sqrt(peak / 18000));
+    $('#meter').value = level;
+    talk.style.setProperty('--peak', level.toFixed(2));
   };
   source.connect(filter).connect(node).connect(ctx.destination);
+  talk.classList.remove('pending');
   talk.classList.add('live');
   talk.setAttribute('aria-pressed', 'true');
   voiceLabel.textContent = 'Tap to mute';
