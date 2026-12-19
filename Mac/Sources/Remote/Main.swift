@@ -4,7 +4,7 @@ import NIOCore
 
 @main
 @MainActor
-final class Companion: NSObject, NSApplicationDelegate {
+final class Companion: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var item: NSStatusItem!
     private let router = Router(demo: CommandLine.arguments.contains("--demo"))
     private let token = (0..<32).map { _ in String(format: "%02x", UInt8.random(in: 0...255)) }.joined()
@@ -54,10 +54,55 @@ final class Companion: NSObject, NSApplicationDelegate {
         add("Copy Pairing Key", #selector(copyKey))
         add("Allow Accessibility…", #selector(access))
         add(router.sharing ? "Stop Sharing Main Display" : "Share Main Display", #selector(share))
+        if router.sharing {
+            let picker = NSMenu(title: "Hide Window from Preview")
+            picker.delegate = self
+            menu.addItem(withTitle: picker.title, action: nil, keyEquivalent: "").submenu = picker
+        }
         menu.addItem(.separator())
         add(router.enabled ? "Pause Remote" : "Resume Remote", #selector(toggle))
         add("Quit and Revoke Key", #selector(quit))
         item.menu = menu
+    }
+
+    // Some embedded web views keep their own window title. Offer a local,
+    // session-only override without sending the window list to the phone.
+    func menuNeedsUpdate(_ menu: NSMenu) {
+        menu.removeAllItems()
+        func choice(_ label: String, _ window: PreviewWindow?) {
+            let row = menu.addItem(withTitle: label, action: #selector(hideWindow(_:)), keyEquivalent: "")
+            row.target = self
+            row.representedObject = window
+            row.state = router.hiddenWindow == window ? .on : .off
+        }
+        choice("Automatic only", nil)
+        guard router.sharing,
+              let windows = CGWindowListCopyWindowInfo([.optionOnScreenOnly, .excludeDesktopElements],
+                                                       kCGNullWindowID) as? [[String: Any]] else { return }
+        menu.addItem(.separator())
+        for info in windows {
+            guard let pid = info[kCGWindowOwnerPID as String] as? pid_t,
+                  pid != ProcessInfo.processInfo.processIdentifier,
+                  let id = info[kCGWindowNumber as String] as? CGWindowID,
+                  let app = info[kCGWindowOwnerName as String] as? String,
+                  let bounds = info[kCGWindowBounds as String] as? [String: Any],
+                  let rect = CGRect(dictionaryRepresentation: bounds as CFDictionary),
+                  rect.width >= 150, rect.height >= 100,
+                  rect.intersects(CGDisplayBounds(CGMainDisplayID())) else { continue }
+            let title = info[kCGWindowName as String] as? String ?? ""
+            let detail = title.isEmpty ? "\(Int(rect.width)) × \(Int(rect.height))" : String(title.prefix(52))
+            choice("\(app) — \(detail)", PreviewWindow(pid: pid, id: id))
+        }
+    }
+
+    func menuDidClose(_ menu: NSMenu) {
+        // The menu action still needs the selected item while AppKit dispatches it.
+        DispatchQueue.main.async { menu.removeAllItems() }
+    }
+
+    @objc private func hideWindow(_ sender: NSMenuItem) {
+        guard router.sharing else { return }
+        router.hiddenWindow = sender.representedObject as? PreviewWindow
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

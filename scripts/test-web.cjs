@@ -24,6 +24,7 @@ async function main() {
     const fits = async () => assert(await page.evaluate(() => document.body.scrollWidth <= innerWidth));
     await page.goto('http://127.0.0.1:' + port);
     await fits();
+    const idleTitle = await page.title();
     if (process.env.CAPTURE) await page.screenshot({path: '.build/pair.png'});
     const html = '<!doctype html><title>Cloudflare Tunnel error</title>';
     await page.route('**/status', route => route.fulfill({
@@ -65,6 +66,7 @@ async function main() {
     }), {times: 1});
     await page.click('#watch');
     await page.locator('#screenError').filter({hasText: 'Share Main Display'}).waitFor();
+    assert.equal(await page.title(), idleTitle, 'Failed preview left the tab hidden');
     // Reproduce Safari waiting for a second draw to start playing the stream.
     await page.evaluate(() => { document.querySelector('video').play = () => new Promise(() => {}); });
     let frames = 0;
@@ -73,6 +75,8 @@ async function main() {
     });
     await page.click('#watch');
     await page.locator('canvas').waitFor();
+    const liveTitle = await page.title();
+    assert.match(liveTitle, /^Skydive Remote - Live [A-F0-9]{8}$/);
     const deadline = Date.now() + 4500;
     while (frames < 3 && Date.now() < deadline) await page.waitForTimeout(100);
     assert(frames >= 3, 'Display froze after its first frame');
@@ -98,7 +102,9 @@ async function main() {
     await page.click('#stop');
     await status('Demo stopped');
     await page.click('#expand');
+    assert.equal(await page.title(), liveTitle);
     await page.click('#hide');
+    assert.equal(await page.title(), idleTitle);
     assert(await page.locator('#watch').isVisible());
     await page.setViewportSize({width: 320, height: 568});
     await fits();

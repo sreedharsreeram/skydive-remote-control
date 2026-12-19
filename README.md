@@ -45,6 +45,12 @@ tailscale serve 8787
 
 Turn your phone sideways to fill the screen, or tap **Rotate display** to turn the picture manually. Tap the picture to reveal the controls. **Full screen** fills the available viewport when the browser cannot hide its own toolbar. **Hide screen** (pause icon) closes the preview. **Stop Skydive** requests a stop in Skydive. Hiding the preview, closing Safari, unpairing or losing the connection does not stop an ongoing task. If Stop fails, use the Stop button on the Mac. A network timeout can leave the outcome uncertain. Check the screen before retrying.
 
+### Avoid a repeating preview
+
+When you view the shared desktop on the same Mac, Remote excludes the live preview window from capture. Switching tabs or hiding the player restores the window. You may see content behind an excluded window, so move private material off the shared display first.
+
+If a floating panel hides the page title, choose **Remote → Hide Window from Preview** while sharing. Select the browser panel by name or size. This hides just that window, even across tab changes. Choose **Automatic only** to undo it. Stopping sharing clears the selection.
+
 ### If the phone can’t connect
 
 - **Tunnel unavailable** or **Cloudflare error 1033** means the link cannot reach the Mac. A pairing page can stay open after a temporary tunnel stops. Check that Remote is running, then open the current HTTPS link in a fresh tab. If you restarted a Quick Tunnel, update any Home Screen bookmark that points to the old address.
@@ -108,6 +114,8 @@ All HTTP API routes require an Authorization bearer token. Connect to `/voice` w
 ```sh
 CONFIG=debug scripts/build-mac.sh
 scripts/test-listener.sh
+swiftc -parse-as-library Mac/Sources/Remote/PreviewWindow.swift scripts/test-preview.swift -o .build/test-preview
+.build/test-preview
 python3 scripts/test-mac.py
 npm install --prefix .build/browser playwright@1.66.1
 .build/browser/node_modules/.bin/playwright install chromium webkit

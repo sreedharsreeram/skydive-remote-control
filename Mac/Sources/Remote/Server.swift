@@ -47,7 +47,10 @@ struct Command: Decodable { let instruction: String }
 final class Router {
     let demo: Bool
     var enabled = true
-    var sharing = false
+    var sharing = false {
+        didSet { if !sharing { hiddenWindow = nil } }
+    }
+    var hiddenWindow: PreviewWindow?
     var sending = false
     var capturing = false
     var generation = 0
@@ -75,10 +78,12 @@ final class Router {
             capturing = true
             defer { capturing = false }
             if demo { return Reply(jpeg: Preview.sample) }
-            guard let jpeg = try? await Preview.frame(), enabled, sharing,
+            let selected = hiddenWindow
+            guard let jpeg = try? await Preview.frame(hiding: selected), enabled, sharing,
                   current == generation, Skydive.unlocked else {
                 return Reply(.serviceUnavailable, "Check Screen Recording permission and Mac display.")
             }
+            guard selected == hiddenWindow else { return Reply(.tooManyRequests, "Preview changed.") }
             return Reply(jpeg: jpeg)
         case (.POST, "/voice-ticket"), (.POST, "/voice-standby"):
             return voice.issue(standby: path == "/voice-standby")
@@ -157,6 +162,9 @@ private final class HTTPHandler: ChannelInboundHandler, RemovableChannelHandler,
 
     private func send(_ reply: Reply, _ channel: Channel) {
         var headers = HTTPHeaders()
+        if head?.uri == "/status", reply.status == .ok {
+            headers.add(name: "X-Remote-Preview-Title", value: PreviewWindow.liveTitle)
+        }
         headers.add(name: "Content-Type", value: reply.type)
         headers.add(name: "Content-Length", value: String(reply.data.count))
         headers.add(name: "Cache-Control", value: "no-store")

@@ -15,13 +15,20 @@ enum Preview {
         return data as Data
     }
 
-    static func frame() async throws -> Data {
+    static func frame(hiding selected: PreviewWindow?) async throws -> Data {
         guard CGPreflightScreenCaptureAccess() else { throw Failure.unavailable }
         let content = try await SCShareableContent.excludingDesktopWindows(false, onScreenWindowsOnly: true)
         guard let display = content.displays.first(where: { $0.displayID == CGMainDisplayID() }) else {
             throw Failure.unavailable
         }
-        let filter = SCContentFilter(display: display, excludingWindows: [])
+        // Resolve again each frame so switching tabs restores that window immediately.
+        let excluded = content.windows.filter { window in
+            let identity = window.owningApplication.map {
+                PreviewWindow(pid: $0.processID, id: window.windowID)
+            }
+            return PreviewWindow.shouldExclude(title: window.title, window: identity, selected: selected)
+        }
+        let filter = SCContentFilter(display: display, excludingWindows: excluded)
         let config = SCStreamConfiguration()
         config.width = min(display.width, 1280)
         config.height = display.height * config.width / display.width

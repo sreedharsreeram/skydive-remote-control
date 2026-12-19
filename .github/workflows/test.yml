@@ -14,6 +14,10 @@ jobs:
         run: CONFIG=debug scripts/build-mac.sh
       - name: Check voice activation and cleanup
         run: scripts/test-listener.sh
+      - name: Check preview window exclusions
+        run: |
+          swiftc -parse-as-library Mac/Sources/Remote/PreviewWindow.swift scripts/test-preview.swift -o .build/test-preview
+          .build/test-preview
       - name: Check HTTP API
         run: python3 scripts/test-mac.py
       - name: Install browser tests

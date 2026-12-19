@@ -3,6 +3,8 @@ const $ = selector => document.querySelector(selector);
 const canvas = $('canvas');
 const video = $('video');
 let key = sessionStorage.getItem('remoteKey');
+const idleTitle = document.title;
+let previewTitle = idleTitle;
 let preview, session = 0, command = 0;
 const screenError = document.createElement('small');
 screenError.id = 'screenError';
@@ -69,6 +71,7 @@ async function request(path, body, signal) {
       error.status = result.status;
       throw error;
     }
+    if (path === 'status') previewTitle = result.headers.get('X-Remote-Preview-Title') || idleTitle;
     return response.message;
   } catch (error) {
     if (id === session && error.name === 'SyntaxError') throw linkError();
@@ -136,6 +139,7 @@ $('#stop').onclick = async () => {
 };
 
 function hideScreen() {
+  document.title = idleTitle;
   preview?.abort();
   preview = null;
   exitPlayer();
@@ -186,6 +190,8 @@ async function drawFrame(blob, signal) {
 
 async function watch() {
   if (preview) return;
+  // Mark this window before the first frame, including when controls fade away.
+  document.title = previewTitle;
   preview = new AbortController();
   const signal = preview.signal;
   $('#watch span').textContent = 'Connecting…';
