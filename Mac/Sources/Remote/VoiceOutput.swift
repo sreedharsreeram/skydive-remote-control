@@ -9,7 +9,7 @@ final class VoiceOutput {
         init(_ message: String) { self.message = message }
     }
 
-    private static func string(_ id: AudioDeviceID, _ selector: AudioObjectPropertySelector) -> String? {
+    static func string(_ id: AudioDeviceID, _ selector: AudioObjectPropertySelector) -> String? {
         var address = AudioObjectPropertyAddress(mSelector: selector, mScope: kAudioObjectPropertyScopeGlobal,
                                                  mElement: kAudioObjectPropertyElementMain)
         var value: Unmanaged<CFString>?
@@ -19,15 +19,10 @@ final class VoiceOutput {
     }
 
     static func inputDevice() throws -> (id: AudioDeviceID, uid: String) {
-        var device = AudioDeviceID(0)
-        var size = UInt32(MemoryLayout.size(ofValue: device))
-        var address = AudioObjectPropertyAddress(mSelector: kAudioHardwarePropertyDefaultInputDevice,
-            mScope: kAudioObjectPropertyScopeGlobal, mElement: kAudioObjectPropertyElementMain)
-        guard AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil,
-                                         &size, &device) == noErr,
+        guard let device = MacInput.currentID,
               string(device, kAudioObjectPropertyName) == "BlackHole 2ch",
               let uid = string(device, kAudioDevicePropertyDeviceUID), uid.hasPrefix("BlackHole2ch") else {
-            throw Failure("Set Mac System Settings → Sound → Input to BlackHole 2ch, then reopen Skydive.")
+            throw Failure("On your Mac, open Remote → Set Up Remote, select BlackHole 2ch and reopen Skydive.")
         }
         return (device, uid)
     }

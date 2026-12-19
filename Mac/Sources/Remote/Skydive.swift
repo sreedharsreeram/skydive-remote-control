@@ -47,9 +47,9 @@ struct Skydive {
     }
 
     var status: String {
-        guard let process else { return "Open Skydive in ChatGPT on your Mac. Use Voice for audio or Typing for text." }
-        guard AXIsProcessTrusted() else { return "Auto Voice, text and Stop need Mac access. Enable Skydive Remote under Privacy & Security → Device Control and Data Access or Accessibility." }
-        guard let field = editor(process.processIdentifier) else { return "Tap the mic to start Voice. For text, open Skydive and switch to Typing (⌘D)." }
+        guard let process else { return "Open Skydive in ChatGPT on your Mac." }
+        guard AXIsProcessTrusted() else { return "Auto Voice and Stop need Mac access. Open Remote → Set Up Remote and allow Accessibility." }
+        guard let field = editor(process.processIdentifier) else { return "Tap the mic to start Voice." }
         return field.string(kAXValueAttribute) == "" ? "Ready for instructions." : "Check the draft on your Mac."
     }
 

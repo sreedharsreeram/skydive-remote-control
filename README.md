@@ -26,9 +26,13 @@ To try the demo on iPhone, follow the private connection instructions below usin
 
 ## Connect your iPhone
 
-1. Open ChatGPT on your Mac and finish Skydive setup. Open its launcher, switch to typing mode, and leave the **Instructions** field empty. For voice, follow the audio setup below. Keep the Mac awake and unlocked in a safe location.
-2. After building, run `open "out/Skydive Remote.app"`. The app appears as **Remote** in the menu bar. Choose **Allow Accessibility** and grant access to the companion in System Settings. Skydive needs its own permissions too. Rebuilding an ad-hoc signed app may require granting access again.
-3. For previews, choose **Remote → Share Main Display**. Approve Screen Recording if prompted. If macOS asks for a restart, reopen the app, re-enable sharing and copy a new key. The preview includes everything visible on the main display, including notifications.
+<img src="docs/setup.png" width="510" alt="Mac setup window with optional display, control and microphone settings">
+
+You can use the display alone. Remote checks the current permissions when you return from Settings. macOS handles each privacy approval separately. The phone requests mic access only when you tap the mic.
+
+1. Open ChatGPT on your Mac and finish Skydive setup. Leave the launcher open with an empty draft. For voice, follow the audio setup below. Keep the Mac awake and unlocked in a safe location.
+2. After building, run `open "out/Skydive Remote.app"`. The setup window opens on first launch. Return to **Remote → Set Up Remote…** next to the clock any time. For automatic voice and Stop, choose **Allow access** and approve Skydive Remote in System Settings. Skydive needs its own permissions too. Rebuilding an ad-hoc signed app may require granting access again.
+3. For previews, choose **Allow & share** or **Share display** in setup. Approve Screen Recording if prompted. If macOS asks for a restart, reopen the app, re-enable sharing and copy a new key. The preview includes everything visible on the main display, including notifications.
 4. Connect both devices to your own private [Tailscale network](https://tailscale.com/download). Restrict network access to trusted devices. On the Mac run [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) in a terminal and leave it running.
 
 ```sh
@@ -46,11 +50,11 @@ Turn your phone sideways to fill the screen, or tap **Rotate display** to turn t
 **Tap to talk** streams live microphone audio from your iPhone to Skydive on the Mac. No transcription service is required. This is one-way audio. The phone can show the Mac display, but it doesn’t play the Mac’s sound.
 
 1. Install [BlackHole 2ch](https://existential.audio/blackhole/) on your Mac, or use `brew install --cask blackhole-2ch`. Restart when prompted.
-2. In **System Settings → Sound → Input**, select **BlackHole 2ch**. Keep **Output** set to your normal speakers or headphones. Other apps using the default input may also receive the streamed audio. Close calls and recording apps before testing.
+2. In **Remote → Set Up Remote… → Choose input**, select **BlackHole 2ch**. Keep **Output** set to your normal speakers or headphones. Other apps using the default input may also receive the streamed audio. Close calls and recording apps before testing.
 3. Open Skydive in ChatGPT and allow it to use the microphone. Leave its launcher open with an empty draft. If you just changed input devices, reopen Skydive. With Accessibility access, Remote can press **Unmute microphone** or switch the empty typing field to Voice with ⌘D. If you prefer to leave Accessibility off, start Voice yourself.
 4. In Safari, select **Tap to talk** and allow microphone access. Remote waits for macOS to report that Skydive is listening through BlackHole before streaming. Tap **Cancel** to stop connecting. When the button turns green and says **Tap to mute**, speak normally. You can lift your finger and watch the preview, even in expanded view.
 5. Select **Tap to mute** to shut off the phone mic immediately. The level meter shows your phone signal and the receipt confirms delivery to the Mac. Use the preview to see how Skydive responds. **Stop** also interrupts the task.
-6. When you mute or disconnect, Remote tries to mute Skydive if it turned listening on. It leaves an existing listener alone. Check the Mac if the link drops or you see a mute warning. [Background listening counts toward usage](https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows). When finished, mute or quit Skydive, then restore your original input device in Sound settings.
+6. When you mute or disconnect, Remote tries to mute Skydive if it turned listening on. It leaves an existing listener alone. Check the Mac if the link drops or you see a mute warning. [Background listening counts toward usage](https://help.openai.com/en/articles/20001745-using-skydive-on-mac-and-windows). When finished, mute or quit Skydive, then restore your original input device using **Choose input** in setup.
 
 If the permission switch is already on but Remote reports an access error after a rebuild, remove the old **Skydive Remote** entry and add the current app from `out/` in the affected privacy pane. A restart changes the pairing key.
 
