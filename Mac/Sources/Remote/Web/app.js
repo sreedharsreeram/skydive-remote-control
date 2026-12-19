@@ -23,6 +23,14 @@ function connected(ok) {
   $('#linkState').textContent = ok ? 'Connected' : 'Check link';
 }
 
+function linkError(status) {
+  connected(false);
+  if (status === 530 || location.hostname.endsWith('.trycloudflare.com')) {
+    return new Error('Tunnel unavailable. Check that Remote is running and open the latest tunnel link.');
+  }
+  return new Error('Cannot reach Remote. Check the Mac and reopen the current Remote link.');
+}
+
 async function request(path, body, signal) {
   const id = session;
   const controller = new AbortController();
@@ -36,14 +44,26 @@ async function request(path, body, signal) {
       body: body ? JSON.stringify(body) : undefined, signal: controller.signal
     });
     if (id !== session) throw new Error('Session ended.');
+    // A proxy can serve HTML even for 200, 401 or a request for a frame.
+    // Only a valid Remote reply can confirm the link or revoke this session.
+    const type = result.headers.get('content-type')?.split(';')[0].trim().toLowerCase();
+    if (path === 'frame' && result.ok) {
+      if (type !== 'image/jpeg') throw linkError(result.status);
+      const frame = await result.blob();
+      if (id !== session) throw new Error('Session ended.');
+      connected(true);
+      return frame;
+    }
+    if (type !== 'application/json') throw linkError(result.status);
+    const response = await result.json();
+    if (id !== session) throw new Error('Session ended.');
+    if (typeof response?.message !== 'string') throw linkError(result.status);
     connected(true);
     if (result.status === 401) {
       unpair();
       notice('Check the pairing key.', true);
       throw new Error('Check the pairing key.');
     }
-    if (path === 'frame' && result.ok) return await result.blob();
-    const response = await result.json();
     if (!result.ok) {
       const error = new Error(response.message || 'Request failed.');
       error.status = result.status;
@@ -51,7 +71,8 @@ async function request(path, body, signal) {
     }
     return response.message;
   } catch (error) {
-    if (controller.signal.aborted || error instanceof TypeError) {
+    if (id === session && error.name === 'SyntaxError') throw linkError();
+    if (id === session && (controller.signal.aborted || error instanceof TypeError)) {
       connected(false);
       throw new Error('Connection lost. Check your Mac before retrying.');
     }

@@ -25,6 +25,15 @@ async function main() {
     await page.goto('http://127.0.0.1:' + port);
     await fits();
     if (process.env.CAPTURE) await page.screenshot({path: '.build/pair.png'});
+    const html = '<!doctype html><title>Cloudflare Tunnel error</title>';
+    await page.route('**/status', route => route.fulfill({
+      status: 530, contentType: 'text/html; charset=UTF-8', body: html
+    }), {times: 1});
+    await page.fill('#key', token);
+    await page.click('#connect');
+    await status('Tunnel unavailable');
+    assert.equal(await page.inputValue('#key'), token);
+    assert.equal(await page.locator('#linkState').textContent(), 'Check link');
     await page.fill('#key', 'incorrect');
     await page.click('#connect');
     await status('Check the pairing key');
@@ -33,6 +42,24 @@ async function main() {
     await status('Demo ready');
     await page.reload();
     await status('Demo ready');
+    // HTML from a proxy must not sign the phone out, even on a 401.
+    for (const [code, type] of [[401, 'text/html'], [200, 'application/json']]) {
+      await page.route('**/status', route => route.fulfill({
+        status: code, contentType: type, body: html
+      }), {times: 1});
+      await page.click('#refresh');
+      await status('Cannot reach Remote');
+      assert.equal(await page.evaluate(() => sessionStorage.getItem('remoteKey')), token);
+      await page.click('#refresh');
+      await status('Demo ready');
+      assert.equal(await page.locator('#linkState').textContent(), 'Connected');
+    }
+    await page.route('**/frame', route => route.fulfill({
+      status: 200, contentType: 'text/html', body: html
+    }), {times: 1});
+    await page.click('#watch');
+    await page.locator('#screenError').filter({hasText: 'Cannot reach Remote'}).waitFor();
+    assert.equal(await page.locator('#linkState').textContent(), 'Check link');
     await page.route('**/frame', route => route.fulfill({
       status: 403, json: {message: 'Sharing disabled'}
     }), {times: 1});

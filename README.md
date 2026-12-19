@@ -45,6 +45,12 @@ tailscale serve 8787
 
 Turn your phone sideways to fill the screen, or tap **Rotate display** to turn the picture manually. Tap the picture to reveal the controls. **Full screen** fills the available viewport when the browser cannot hide its own toolbar. **Hide screen** (pause icon) closes the preview. **Stop Skydive** requests a stop in Skydive. Hiding the preview, closing Safari, unpairing or losing the connection does not stop an ongoing task. If Stop fails, use the Stop button on the Mac. A network timeout can leave the outcome uncertain. Check the screen before retrying.
 
+### If the phone can’t connect
+
+- **Tunnel unavailable** or **Cloudflare error 1033** means the link cannot reach the Mac. A pairing page can stay open after a temporary tunnel stops. Check that Remote is running, then open the current HTTPS link in a fresh tab. If you restarted a Quick Tunnel, update any Home Screen bookmark that points to the old address.
+- **Check the pairing key** means Remote answered. Each Mac app restart creates a new key, including a restart to apply permissions. Choose **Remote → Copy Pairing Key** after the restart. Restarting just the tunnel keeps the same key.
+- For a local check, run `curl -i http://127.0.0.1:8787/status` on your Mac. A running companion returns HTTP 401 with a JSON message when no key is supplied. Keep the key out of URLs and terminal history.
+
 ## Tap to talk
 
 **Tap to talk** streams live microphone audio from your iPhone to Skydive on the Mac. No transcription service is required. This is one-way audio. The phone can show the Mac display, but it doesn’t play the Mac’s sound.
