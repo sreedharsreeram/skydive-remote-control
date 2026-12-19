@@ -90,6 +90,8 @@ async function main() {
     await page.waitForFunction(() => !document.fullscreenElement);
     await page.setViewportSize({width: 844, height: 390});
     await page.waitForFunction(() => document.querySelector('#console').classList.contains('expanded'));
+    await page.evaluate(() => document.dispatchEvent(new Event('fullscreenchange')));
+    assert(await page.locator('#console.expanded').isVisible(), 'Late exit collapsed landscape preview');
     await page.click('canvas', {position:{x:250, y:155}});
     await page.click('canvas', {position:{x:250, y:155}});
     await fits();

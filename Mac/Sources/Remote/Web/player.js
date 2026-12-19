@@ -60,7 +60,9 @@ landscape.addEventListener('change', () => {
   else if (!landscape.matches && autoExpanded) exitPlayer();
 });
 document.addEventListener('fullscreenchange', () => {
-  if (!document.fullscreenElement && player.classList.contains('expanded')) exitPlayer();
+  // WebKit may deliver the previous full-screen exit after a landscape resize.
+  // The new automatic layout fills the viewport independently of native fullscreen.
+  if (!autoExpanded && !document.fullscreenElement && player.classList.contains('expanded')) exitPlayer();
 });
 document.addEventListener('keydown', e => {
   if (e.key === 'Escape' && player.classList.contains('expanded')) exitPlayer();
