@@ -16,7 +16,7 @@ async function main() {
     const [port, token] = line[0].split(' ');
     const engine = process.env.WEBKIT ? webkit : chromium;
     browser = await engine.launch({executablePath: process.env.BROWSER_BIN});
-    const page = await browser.newPage({ viewport: {width: 390, height: 844}, hasTouch: true });
+    const page = await browser.newPage({ viewport: {width: 390, height: 844}, hasTouch: true, serviceWorkers: 'block' });
     page.setDefaultTimeout(6500);
     const errors = [];
     page.on('pageerror', error => errors.push(error.message));
@@ -33,8 +33,24 @@ async function main() {
     await status('Demo ready');
     await page.reload();
     await status('Demo ready');
+    await page.route('**/frame', route => route.fulfill({
+      status: 403, json: {message: 'Sharing disabled'}
+    }), {times: 1});
+    await page.click('#watch');
+    await page.locator('#screenError').filter({hasText: 'Share Main Display'}).waitFor();
+    // Reproduce Safari waiting for a second draw to start playing the stream.
+    await page.evaluate(() => { document.querySelector('video').play = () => new Promise(() => {}); });
+    let frames = 0;
+    page.on('response', r => {
+      if (r.url().endsWith('/frame') && r.status() === 200) frames++;
+    });
     await page.click('#watch');
     await page.locator('canvas').waitFor();
+    const deadline = Date.now() + 4500;
+    while (frames < 3 && Date.now() < deadline) await page.waitForTimeout(100);
+    assert(frames >= 3, 'Display froze after its first frame');
+    assert(await page.evaluate(() => document.querySelector('canvas')
+      .getContext('2d').getImageData(320,180,1,1).data[3] === 255));
     await fits();
     if (process.env.CAPTURE) await page.screenshot({path: '.build/remote.png'});
     await require('./test-voice.cjs')(page);

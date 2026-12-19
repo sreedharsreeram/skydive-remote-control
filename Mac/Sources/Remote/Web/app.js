@@ -4,6 +4,10 @@ const canvas = $('canvas');
 const video = $('video');
 let key = sessionStorage.getItem('remoteKey');
 let preview, session = 0, command = 0;
+const screenError = document.createElement('small');
+screenError.id = 'screenError';
+screenError.setAttribute('role', 'alert');
+$('#watch').append(screenError);
 
 function notice(text, problem = false) {
   $('#message').textContent = text;
@@ -28,10 +32,18 @@ async function request(path, body, signal) {
     });
     if (id !== session) throw new Error('Session ended.');
     connected(true);
-    if (result.status === 401) unpair();
+    if (result.status === 401) {
+      unpair();
+      notice('Check the pairing key.', true);
+      throw new Error('Check the pairing key.');
+    }
     if (path === 'frame' && result.ok) return await result.blob();
     const response = await result.json();
-    if (!result.ok) throw new Error(response.message || 'Request failed.');
+    if (!result.ok) {
+      const error = new Error(response.message || 'Request failed.');
+      error.status = result.status;
+      throw error;
+    }
     return response.message;
   } catch (error) {
     if (controller.signal.aborted || error instanceof TypeError) {
@@ -126,38 +138,84 @@ function hideScreen() {
   canvas.hidden = $('.controls').hidden = $('#pip').hidden = true;
   $('#watch').hidden = false;
   $('#watch span').textContent = 'Show screen';
+  screenError.textContent = '';
 }
+// Picture in Picture is optional. Safari can wait for the next canvas draw
+// before resolving play(), so the frame loop must never await playback.
+function preparePiP(signal) {
+  if (!canvas.captureStream || !document.pictureInPictureEnabled ||
+      !video.requestPictureInPicture) return;
+  try {
+    video.srcObject = canvas.captureStream(5);
+    video.play().then(() => {
+      if (!signal.aborted) $('#pip').hidden = false;
+    }).catch(() => {});
+  } catch { /* Inline viewing remains available. */ }
+}
+
+async function drawFrame(blob, signal) {
+  let image, url;
+  try {
+    if (window.createImageBitmap) {
+      try { image = await createImageBitmap(blob); } catch { /* Try the image decoder. */ }
+    }
+    if (!image) {
+      image = new Image();
+      image.src = url = URL.createObjectURL(blob);
+      await image.decode();
+    }
+    if (signal.aborted) return;
+    if (canvas.width !== image.width || canvas.height !== image.height) {
+      canvas.width = image.width;
+      canvas.height = image.height;
+    }
+    canvas.getContext('2d').drawImage(image, 0, 0);
+  } finally {
+    image?.close?.();
+    if (url) URL.revokeObjectURL(url);
+  }
+}
+
 async function watch() {
   if (preview) return;
   preview = new AbortController();
   const signal = preview.signal;
   $('#watch span').textContent = 'Connecting…';
+  screenError.textContent = '';
   notice('');
+  let first = true;
+  let retries = 0;
   try {
     while (!signal.aborted) {
-      const blob = await request('frame', null, signal);
-      const image = await createImageBitmap(blob);
-      if (signal.aborted) { image.close(); break; }
-      if (canvas.width !== image.width || canvas.height !== image.height) {
-        canvas.width = image.width;
-        canvas.height = image.height;
+      let blob;
+      try {
+        blob = await request('frame', null, signal);
+      } catch (error) {
+        if (!signal.aborted && error.status === 429 && retries++ < 4) {
+          await new Promise(resolve => setTimeout(resolve, 250));
+          continue;
+        }
+        throw error;
       }
-      canvas.getContext('2d').drawImage(image, 0, 0);
-      image.close();
-      $('#watch').hidden = true;
-      canvas.hidden = $('.controls').hidden = false;
-      if (!video.srcObject && canvas.captureStream && document.pictureInPictureEnabled &&
-          video.requestPictureInPicture) {
-        try {
-          video.srcObject = canvas.captureStream(5);
-          await video.play();
-          $('#pip').hidden = signal.aborted;
-        } catch { $('#pip').hidden = true; }
+      retries = 0;
+      if (signal.aborted) break;
+      await drawFrame(blob, signal);
+      if (signal.aborted) break;
+      if (first) {
+        first = false;
+        $('#watch').hidden = true;
+        canvas.hidden = $('.controls').hidden = false;
+        preparePiP(signal);
       }
       await new Promise(resolve => setTimeout(resolve, 250));
     }
   } catch (e) {
-    if (!signal.aborted) { hideScreen(); notice(e.message, true); }
+    if (signal.aborted) return;
+    hideScreen();
+    $('#watch span').textContent = 'Retry preview';
+    screenError.textContent = e.status === 403 ?
+      'On the Mac, open Remote next to the clock and choose Share Main Display. Look for Remote • Screen.' :
+      e.message || 'Preview unavailable. Check the Mac and retry.';
   }
 }
 $('#watch').onclick = watch;

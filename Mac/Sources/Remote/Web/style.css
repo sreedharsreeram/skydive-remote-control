@@ -54,3 +54,6 @@ body.expanded #demo{display:none}
 #voiceHelp{margin-top:7px;line-height:1.35}
 #voiceHelp.bad{color:#ffb59f}
 body.expanded #voice{display:none}
+
+#screenError{font-size:14px;line-height:1.35;max-width:34ch;color:#ffb59f;padding:0 12px;font-weight:450}
+#screenError:empty{display:none}
